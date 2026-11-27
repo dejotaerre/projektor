@@ -44,18 +44,46 @@ The services have their own terms, quotas and availability. Creating a key does 
 
 Requirements: **Rust 1.92+**, Cargo, GTK4 **4.12+**, libadwaita **1.6+**, libmpv development files, EGL/OpenGL, libclang, pkg-config, a C toolchain, Python 3, FFmpeg/ffprobe and PyChromecast. No web browser is embedded in the player.
 
-On Arch Linux / CachyOS:
+These steps are for **Arch Linux / CachyOS**. This preview must be compiled (turned from source code into an executable); there is no downloadable installer yet. Other distributions require compatible dependencies and have not been validated.
+
+Open your desktop's **Terminal** application. Paste one command at a time, press Enter, and wait until the command prompt returns before continuing. If a command fails, stop there and read the error.
+
+**1. Install the tools and libraries** (Internet access required):
 
 ```sh
 sudo pacman -S --needed base-devel rust gtk4 libadwaita mpv clang pkgconf python python-pychromecast ffmpeg git
+```
 
+If asked, enter your Linux password; no characters may appear while typing it. Review and confirm the package installation. Only this step uses administrator permissions.
+
+**2. Download Projektor**, then enter its folder:
+
+```sh
 git clone https://github.com/dejotaerre/projektor.git
 cd projektor
+```
+
+**3. Build the application:**
+
+```sh
 cargo build --locked --release
+```
+
+The first build downloads dependencies and can take several minutes. Wait for a successful `Finished` message. If it reports an error, do not proceed to installation.
+
+**4. Install for your user** (without `sudo`):
+
+```sh
 python3 scripts/install.py
 ```
 
-Launch **Projektor** from the desktop menu, or run `~/.local/bin/projektor`. The installer installs only for your user and does not need sudo. Other distributions must provide compatible library versions; package names differ.
+Expect an `Installed:` message. Open **Projektor** from your desktop's application menu. If it is not listed yet, launch it from the terminal:
+
+```sh
+~/.local/bin/projektor
+```
+
+Keep the downloaded source folder for future builds. API keys are entered inside Projektor, never in these terminal commands.
 
 To run without installing:
 
@@ -65,11 +93,11 @@ cargo run --locked --release
 
 ## First run
 
-1. Open **Settings → Libraries**.
-2. Add your media folders. Mount NAS shares first: Projektor does not configure SMB/NFS credentials or mount remote disks.
-3. Choose the appropriate category and scan the library.
-4. Optionally configure TMDB and OpenSubtitles using the [setup guide](docs/API_KEYS.md).
-5. Open a title to play it, or use its Cast icon to select a receiver on the same network.
+1. Open **Settings** with the gear icon at the top, then choose **Libraries**.
+2. For online artwork and information from the first scan, configure the optional services first using the [setup guide](docs/API_KEYS.md).
+3. Choose a content category, click **Add folder…**, and select the folder containing your media. Repeat for additional folders. Mount NAS shares first and check that your file manager can open them: Projektor does not configure SMB/NFS credentials or mount remote disks.
+4. Click **Scan libraries**. When finished, close Settings and open a title to play it.
+5. To cast, use the Cast icon and select a compatible receiver on the same network.
 
 The public app starts with an empty catalog. Screenshots show a development library; movies, artwork databases, user history, API keys and collections are **not bundled**. Existing collection membership can be displayed, but this preview does not include a Jellyfin migration wizard or automatic saga construction for a fresh catalog.
 

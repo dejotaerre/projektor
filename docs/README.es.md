@@ -29,22 +29,54 @@ Interfaz en español, inglés y portugués de Brasil. Los nuevos metadatos prior
 
 ## Instalación y primeros pasos
 
-En Arch Linux / CachyOS:
+Estos pasos son para **Arch Linux / CachyOS**. Esta versión requiere compilar: convertir el código fuente en un programa ejecutable. Todavía no hay un instalador descargable. Se requieren Rust 1.92+, GTK4 4.12+ y libadwaita 1.6+; otras distribuciones necesitan dependencias equivalentes y aún no se han validado.
+
+Abrí **Terminal** desde el menú de aplicaciones. Pegá un comando por vez, pulsá Enter y esperá a que vuelva a aparecer el indicador para escribir antes de continuar. Si aparece un error, detenete en ese paso.
+
+**1. Instalá las herramientas y bibliotecas** (necesitás Internet):
 
 ```sh
 sudo pacman -S --needed base-devel rust gtk4 libadwaita mpv clang pkgconf python python-pychromecast ffmpeg git
+```
+
+Si pide contraseña, usá la de tu usuario de Linux; puede no mostrar caracteres mientras escribís. Revisá y confirmá la instalación de paquetes. Solo este paso necesita permisos de administrador.
+
+**2. Descargá Projektor y entrá en su carpeta:**
+
+```sh
 git clone https://github.com/dejotaerre/projektor.git
 cd projektor
+```
+
+**3. Compilá el programa:**
+
+```sh
 cargo build --locked --release
+```
+
+La primera vez descarga dependencias y puede tardar varios minutos. Esperá el mensaje `Finished` sin errores antes de seguir.
+
+**4. Instalalo para tu usuario**, sin `sudo`:
+
+```sh
 python3 scripts/install.py
 ```
 
-Se requieren Rust 1.92+, GTK4 4.12+ y libadwaita 1.6+. Otras distribuciones necesitan las dependencias equivalentes; todavía no se han validado. El instalador trabaja en tu usuario, sin sudo.
+Debe mostrar `Installed:`. Abrí **Projektor** desde el menú de aplicaciones. Si todavía no aparece, ejecutá:
 
-1. Abrí Projektor desde el menú del escritorio.
-2. En Configuración → Bibliotecas, añadí carpetas y ejecutá el escaneo. Los recursos NAS deben estar montados previamente.
-3. Configurá los servicios opcionales siguiendo la [guía de claves](API_KEYS.es.md).
-4. Abrí una película para reproducir o elegí el icono de transmisión.
+```sh
+~/.local/bin/projektor
+```
+
+Conservá la carpeta descargada para futuras compilaciones. Las claves API se pegan dentro de Projektor, no en la terminal.
+
+### Primera apertura
+
+1. Abrí **Configuración** con el engranaje de arriba y elegí **Bibliotecas**.
+2. Si querés información y carátulas automáticas desde el primer escaneo, configurá antes los servicios con la [guía de claves](API_KEYS.es.md). Es opcional.
+3. Elegí el tipo de contenido, pulsá **Añadir carpeta…** y seleccioná la carpeta que contiene tus archivos. Repetí para cada carpeta. Los recursos NAS deben estar montados y accesibles desde tu administrador de archivos.
+4. Pulsá **Escanear bibliotecas**. Al terminar, cerrá Configuración y abrí una película para reproducirla.
+5. Para transmitir, usá el icono de transmisión y elegí un receptor compatible conectado a la misma red.
 
 El catálogo comienza vacío. No se incluyen películas, carátulas, claves ni historial. Las capturas muestran una biblioteca de desarrollo. Se pueden visualizar colecciones existentes, pero esta versión no incorpora un asistente de migración desde Jellyfin ni crea automáticamente las sagas de una biblioteca nueva.
 

@@ -9,6 +9,12 @@ An API key is a credential that lets Projektor ask a service for information. Yo
 
 Do not post keys in GitHub issues, chat messages or screenshots. If one is exposed, regenerate it on the provider's site and replace it in Projektor.
 
+
+Start with **TMDB**, test it, then set up OpenSubtitles separately. They are different services with different keys. Open Projektor's settings using the **gear icon at the top**, then select **Libraries**. Scroll down if Automatic subtitles is not visible.
+
+The screenshot shows two separate **Save key / Test connection** pairs. Use the pair directly below the key you just pasted. A successful test produces a confirmation message. You can close Settings afterward; these keys do not require the General page's Save and apply button.
+
+
 ## 1. TMDB: movie and series information
 
 1. Open [The Movie Database](https://www.themoviedb.org/) and create/sign into your account. This is **TMDB, not IMDb**; an Amazon account is not required by this workflow.
@@ -24,7 +30,7 @@ TMDB documents free non-commercial API usage with attribution; commercial use ha
 ## 2. OpenSubtitles.com: automatic subtitles
 
 1. Open [OpenSubtitles.com](https://www.opensubtitles.com/) and create/sign into your account. **Use .com, not the old .org API.**
-2. In your profile, open **API Consumers**. Follow the official [Getting Started guide](https://opensubtitles.tawk.help/article/getting-started) if the menu has moved.
+2. In your profile, open [**API Consumers**](https://www.opensubtitles.com/en/consumers). Follow the official [Getting Started guide](https://opensubtitles.tawk.help/article/getting-started) if the menu has moved.
 3. Create an API consumer for your personal Projektor installation. If asked, use the project URL above and describe downloading matching subtitles for your own local library. Read the current terms and quota information before accepting or buying anything.
 4. Copy the generated **API key**. A website password is not an API key. The current Projektor configuration asks for the key, not your website password.
 5. Open **Settings → Libraries → Automatic subtitles**, paste the key, click **Save key**, then **Test connection**.

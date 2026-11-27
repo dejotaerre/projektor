@@ -9,6 +9,22 @@ Una clave API es una credencial para que Projektor pueda pedir información a un
 
 No publiques claves en GitHub, chats ni capturas. Si una queda expuesta, regenerala en la web del proveedor y reemplazala en Projektor.
 
+
+Empezá por **TMDB**, comprobá que funciona y después configurá OpenSubtitles. Son dos servicios y dos claves diferentes. Abrí el **engranaje de arriba → Bibliotecas**. Desplazate hacia abajo si no ves Subtítulos automáticos.
+
+La captura está en inglés; tu interfaz respeta el idioma elegido:
+
+| En la captura | En español |
+| --- | --- |
+| Libraries | Bibliotecas |
+| Online metadata | Metadatos en Internet |
+| Automatic subtitles | Subtítulos automáticos |
+| Save key | Guardar clave |
+| Test connection | Probar conexión |
+
+Hay dos pares de botones: usá **Guardar clave / Probar conexión** justo debajo de la clave que pegaste. Esperá el mensaje de conexión verificada. Después podés cerrar Configuración: para estas claves no hace falta pulsar Guardar y aplicar en General.
+
+
 ## TMDB: información y carátulas
 
 1. Entrá a [The Movie Database](https://www.themoviedb.org/) y creá una cuenta o iniciá sesión. Es **TMDB, no IMDb**: este recorrido no requiere una cuenta de Amazon.
@@ -24,7 +40,7 @@ TMDB documenta uso gratuito no comercial con atribución; el uso comercial tiene
 ## OpenSubtitles.com: subtítulos automáticos
 
 1. Entrá a [OpenSubtitles.com](https://www.opensubtitles.com/) y creá una cuenta o iniciá sesión. Usamos **.com**, no la antigua API de `.org`.
-2. En tu perfil, buscá **API Consumers**. Si cambió el menú, seguí la [guía oficial](https://opensubtitles.tawk.help/article/getting-started).
+2. En tu perfil, buscá [**API Consumers**](https://www.opensubtitles.com/en/consumers). Si cambió el menú, seguí la [guía oficial](https://opensubtitles.tawk.help/article/getting-started).
 3. Creá un consumidor para tu instalación personal de Projektor. Si solicita web o descripción, usá la URL del proyecto y explicá que descargarás subtítulos coincidentes para tu biblioteca local. Leé las condiciones y cupos antes de aceptar o contratar algo.
 4. Copiá la **API key** generada. Tu contraseña de la web no es una clave API; Projektor no te pide esa contraseña.
 5. En **Configuración → Bibliotecas → Subtítulos automáticos**, pegá la clave, pulsá **Guardar clave** y **Probar conexión**.
