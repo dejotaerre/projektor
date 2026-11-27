@@ -2230,10 +2230,7 @@ pub fn build(
     margin(&navigation, 14);
     navigation.add_css_class("library-navigation");
     let logo_texture = gtk::gdk_pixbuf::Pixbuf::from_file_at_scale(
-        concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/resources/projektor-wordmark.svg"
-        ),
+        concat!(env!("CARGO_MANIFEST_DIR"), "/resources/djr-logo.svg"),
         104,
         44,
         true,
