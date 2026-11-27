@@ -67,10 +67,6 @@
     "en": "FEATURED IN YOUR LIBRARY",
     "pt_BR": "DESTAQUE NA SUA BIBLIOTECA"
   },
-  "DEJOTAERRE · TU BIBLIOTECA": {
-    "en": "DEJOTAERRE · YOUR LIBRARY",
-    "pt_BR": "DEJOTAERRE · SUA BIBLIOTECA"
-  },
   "Reproducir": {
     "en": "Play",
     "pt_BR": "Reproduzir"
@@ -574,10 +570,6 @@
   "Apariencia": {
     "en": "Appearance",
     "pt_BR": "Aparência"
-  },
-  "Variantes oscuras de Dejotaerre; el logo conserva su identidad.": {
-    "en": "Dejotaerre appearance; the logo keeps its identity.",
-    "pt_BR": "Aparência Dejotaerre; o logo mantém sua identidade."
   },
   "Tema": {
     "en": "Theme",
@@ -1742,5 +1734,13 @@
   "BIBLIOTECA LOCAL": {
     "en": "LOCAL LIBRARY",
     "pt_BR": "BIBLIOTECA LOCAL"
+  },
+  "TU BIBLIOTECA": {
+    "en": "YOUR LIBRARY",
+    "pt_BR": "SUA BIBLIOTECA"
+  },
+  "Personalizá la apariencia de Projektor.": {
+    "en": "Customize the appearance of Projektor.",
+    "pt_BR": "Personalize a aparência do Projektor."
   }
 }

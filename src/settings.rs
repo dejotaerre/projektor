@@ -431,7 +431,7 @@ fn present_scope(
     let appearance = group(
         &general,
         "Apariencia",
-        "Variantes oscuras de Dejotaerre; el logo conserva su identidad.",
+        "Personalizá la apariencia de Projektor.",
     );
     let theme = combo(
         &appearance,

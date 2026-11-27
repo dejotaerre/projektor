@@ -1,4 +1,4 @@
-# Projektor · Dejotaerre
+# Projektor
 
 **Your local media library, a native Linux player, and Google Cast — without a Jellyfin server.**
 

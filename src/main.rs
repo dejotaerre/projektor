@@ -165,7 +165,7 @@ fn build(app: &adw::Application) {
         .build();
     let main_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let main_header = adw::HeaderBar::new();
-    main_header.set_title_widget(Some(&adw::WindowTitle::new("Projektor", "Dejotaerre")));
+    main_header.set_title_widget(Some(&adw::WindowTitle::new("Projektor", "")));
     main_box.append(&main_header);
     let status = gtk::Label::new(None);
     status.set_wrap(true);

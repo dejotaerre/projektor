@@ -424,7 +424,7 @@ fn hero(item: &Item, images: &Rc<Images>, play: &Play, compact: bool) -> gtk::Ov
     content.set_width_request(400);
     content.append(&label(
         if compact {
-            "DEJOTAERRE · TU BIBLIOTECA"
+            "TU BIBLIOTECA"
         } else {
             "DESTACADO EN TU BIBLIOTECA"
         },
@@ -2230,7 +2230,10 @@ pub fn build(
     margin(&navigation, 14);
     navigation.add_css_class("library-navigation");
     let logo_texture = gtk::gdk_pixbuf::Pixbuf::from_file_at_scale(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/resources/djr-logo.svg"),
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/resources/projektor-wordmark.svg"
+        ),
         104,
         44,
         true,
@@ -2439,7 +2442,7 @@ pub fn build(
     stack.set_vexpand(true);
     stack.set_transition_type(gtk::StackTransitionType::Crossfade);
     page.append(&stack);
-    let home = adw::NavigationPage::new(&page, "Dejotaerre");
+    let home = adw::NavigationPage::new(&page, "Projektor");
     nav.add(&home);
     let catalog = Rc::new(RefCell::new(None::<Catalog>));
     let selected = Rc::new(Cell::new(0usize));
@@ -3313,7 +3316,7 @@ pub fn build(
                                     .iter()
                                     .any(|i| i.id == item.id)
                             );
-                            assert_eq!(nav.visible_page().unwrap().title(), "Dejotaerre");
+                            assert_eq!(nav.visible_page().unwrap().title(), "Projektor");
                             click("Marcar como no visto");
                         }
                         11 => {

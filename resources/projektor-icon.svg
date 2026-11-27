@@ -1,33 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <title>Projektor · DJr</title>
-  <defs>
-    <linearGradient id="base" x2="0" y2="1">
-      <stop stop-color="#303641"/>
-      <stop offset="1" stop-color="#14171e"/>
-    </linearGradient>
-  </defs>
-  <rect x="5" y="7" width="118" height="118" rx="25" fill="#090b10"/>
-  <rect x="5" y="4" width="118" height="118" rx="25" fill="url(#base)" stroke="#4c5360" stroke-width="1"/>
-  <g transform="translate(16 37.5) scale(0.15)">
-  <defs>
-    <linearGradient id="marfil" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fffaf1"/>
-      <stop offset="1" stop-color="#ede9e1"/>
-    </linearGradient>
-    <linearGradient id="titanio" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#c1b7aa"/>
-      <stop offset="1" stop-color="#aa9f93"/>
-    </linearGradient>
-    <linearGradient id="laton" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#bca16d"/>
-      <stop offset="1" stop-color="#a78951"/>
-    </linearGradient>
-  </defs>
-  <path fill="url(#titanio)" d="M198 0C288 14 340 92 340 170S288 326 198 340c48-31 76-98 76-170S246 31 198 0Z"/>
-  <path fill="url(#marfil)" d="M0 0h140c78 0 122 47 122 105h-58c0-34-25-53-64-53H58v195L0 303V0Z"/>
-  <path fill="url(#marfil)" d="M0 340h140c78 0 122-47 122-105v-51h-58v51c0 34-25 53-64 53H58L0 340Z"/>
-  <path fill="url(#laton)" d="M204 120h58v50h-58z"/>
-  <path fill="url(#marfil)" d="M433 0h57v257c0 56-31 83-84 83-31 0-54-11-70-34l43-43c6 14 17 23 30 23 16 0 24-11 24-29V0Z"/>
-  <path fill="url(#marfil)" d="M516 88h53v30c17-23 39-34 72-31v58c-32-4-54 7-72 32v163h-53V88Z"/>
-  </g>
+<title>Projektor</title>
+<rect x="5" y="5" width="118" height="118" rx="27" fill="#151b24" stroke="#455568" stroke-width="2"/>
+<path d="M35 96V31h30c19 0 30 10 30 26S84 83 65 83H51v13zm16-28h14c10 0 15-4 15-11s-5-11-15-11H51z" fill="#f4f6fa"/>
+<path d="m59 49 14 8-14 8z" fill="#3584e4"/>
 </svg>

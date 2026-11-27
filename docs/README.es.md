@@ -1,4 +1,4 @@
-# Projektor · Dejotaerre
+# Projektor
 
 **Biblioteca multimedia local, reproductor nativo para Linux y transmisión a Google Cast. Sin necesitar Jellyfin.**
 
