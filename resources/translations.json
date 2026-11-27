@@ -1,0 +1,1746 @@
+{
+  "Inicio": {
+    "en": "Home",
+    "pt_BR": "Início"
+  },
+  "Películas": {
+    "en": "Movies",
+    "pt_BR": "Filmes"
+  },
+  "Película": {
+    "en": "Movie",
+    "pt_BR": "Filme"
+  },
+  "Series": {
+    "en": "TV shows",
+    "pt_BR": "Séries"
+  },
+  "Serie": {
+    "en": "TV show",
+    "pt_BR": "Série"
+  },
+  "Colecciones": {
+    "en": "Collections",
+    "pt_BR": "Coleções"
+  },
+  "Favoritos": {
+    "en": "Favorites",
+    "pt_BR": "Favoritos"
+  },
+  "Videos musicales": {
+    "en": "Music videos",
+    "pt_BR": "Vídeos musicais"
+  },
+  "Música": {
+    "en": "Music",
+    "pt_BR": "Música"
+  },
+  "Volver": {
+    "en": "Back",
+    "pt_BR": "Voltar"
+  },
+  "Avanzar": {
+    "en": "Forward",
+    "pt_BR": "Avançar"
+  },
+  "Buscar en la biblioteca": {
+    "en": "Search your library",
+    "pt_BR": "Pesquisar na biblioteca"
+  },
+  "Seguir viendo": {
+    "en": "Continue watching",
+    "pt_BR": "Continuar assistindo"
+  },
+  "Últimas novedades": {
+    "en": "Recently added",
+    "pt_BR": "Adicionados recentemente"
+  },
+  "A continuación": {
+    "en": "Up next",
+    "pt_BR": "A seguir"
+  },
+  "Más como esto": {
+    "en": "More like this",
+    "pt_BR": "Mais como este"
+  },
+  "DESTACADO EN TU BIBLIOTECA": {
+    "en": "FEATURED IN YOUR LIBRARY",
+    "pt_BR": "DESTAQUE NA SUA BIBLIOTECA"
+  },
+  "DEJOTAERRE · TU BIBLIOTECA": {
+    "en": "DEJOTAERRE · YOUR LIBRARY",
+    "pt_BR": "DEJOTAERRE · SUA BIBLIOTECA"
+  },
+  "Reproducir": {
+    "en": "Play",
+    "pt_BR": "Reproduzir"
+  },
+  "Pausar": {
+    "en": "Pause",
+    "pt_BR": "Pausar"
+  },
+  "Reanudar": {
+    "en": "Resume",
+    "pt_BR": "Retomar"
+  },
+  "Detener": {
+    "en": "Stop",
+    "pt_BR": "Parar"
+  },
+  "Cerrar": {
+    "en": "Close",
+    "pt_BR": "Fechar"
+  },
+  "Cancelar": {
+    "en": "Cancel",
+    "pt_BR": "Cancelar"
+  },
+  "Guardar": {
+    "en": "Save",
+    "pt_BR": "Salvar"
+  },
+  "Guardar y aplicar": {
+    "en": "Save and apply",
+    "pt_BR": "Salvar e aplicar"
+  },
+  "Restaurar valores iniciales": {
+    "en": "Restore defaults",
+    "pt_BR": "Restaurar padrões"
+  },
+  "Restaurar": {
+    "en": "Reset",
+    "pt_BR": "Restaurar"
+  },
+  "Configuración": {
+    "en": "Settings",
+    "pt_BR": "Configurações"
+  },
+  "General": {
+    "en": "General",
+    "pt_BR": "Geral"
+  },
+  "Bibliotecas": {
+    "en": "Libraries",
+    "pt_BR": "Bibliotecas"
+  },
+  "Subtítulos": {
+    "en": "Subtitles",
+    "pt_BR": "Legendas"
+  },
+  "Avanzadas": {
+    "en": "Advanced",
+    "pt_BR": "Avançadas"
+  },
+  "Audio": {
+    "en": "Audio",
+    "pt_BR": "Áudio"
+  },
+  "Vídeo": {
+    "en": "Video",
+    "pt_BR": "Vídeo"
+  },
+  "Volumen": {
+    "en": "Volume",
+    "pt_BR": "Volume"
+  },
+  "Silenciado (M)": {
+    "en": "Muted (M)",
+    "pt_BR": "Sem som (M)"
+  },
+  "Sin audio": {
+    "en": "No audio",
+    "pt_BR": "Sem áudio"
+  },
+  "Sin subtítulos": {
+    "en": "No subtitles",
+    "pt_BR": "Sem legendas"
+  },
+  "Sin idioma": {
+    "en": "Unknown language",
+    "pt_BR": "Idioma desconhecido"
+  },
+  "Sin nombre": {
+    "en": "Unnamed",
+    "pt_BR": "Sem nome"
+  },
+  "Sin pistas de audio": {
+    "en": "No audio tracks",
+    "pt_BR": "Nenhuma faixa de áudio"
+  },
+  "Sin pistas de subtítulos": {
+    "en": "No subtitle tracks",
+    "pt_BR": "Nenhuma faixa de legendas"
+  },
+  "Español": {
+    "en": "Spanish",
+    "pt_BR": "Espanhol"
+  },
+  "Inglés": {
+    "en": "English",
+    "pt_BR": "Inglês"
+  },
+  "Portugués (Brasil)": {
+    "en": "Portuguese (Brazil)",
+    "pt_BR": "Português (Brasil)"
+  },
+  "Predeterminado del archivo": {
+    "en": "File default",
+    "pt_BR": "Padrão do arquivo"
+  },
+  "Predeterminado": {
+    "en": "Default",
+    "pt_BR": "Padrão"
+  },
+  "Externo": {
+    "en": "External",
+    "pt_BR": "Externo"
+  },
+  "Posición de reproducción": {
+    "en": "Playback position",
+    "pt_BR": "Posição da reprodução"
+  },
+  "Subtítulos (S / Shift+S)": {
+    "en": "Subtitles (S / Shift+S)",
+    "pt_BR": "Legendas (S / Shift+S)"
+  },
+  "Audio (A / Shift+A)": {
+    "en": "Audio (A / Shift+A)",
+    "pt_BR": "Áudio (A / Shift+A)"
+  },
+  "Seleccioná un título o abrí un archivo": {
+    "en": "Select a title to play",
+    "pt_BR": "Selecione um título para reproduzir"
+  },
+  "Volver a la biblioteca": {
+    "en": "Back to library",
+    "pt_BR": "Voltar à biblioteca"
+  },
+  "Reproducir desde el principio": {
+    "en": "Play from beginning",
+    "pt_BR": "Reproduzir desde o início"
+  },
+  "Información no disponible": {
+    "en": "Information unavailable",
+    "pt_BR": "Informações indisponíveis"
+  },
+  "Duración no disponible": {
+    "en": "Duration unavailable",
+    "pt_BR": "Duração indisponível"
+  },
+  "Sin carátula": {
+    "en": "No artwork",
+    "pt_BR": "Sem capa"
+  },
+  "Mostrar más": {
+    "en": "Show more",
+    "pt_BR": "Mostrar mais"
+  },
+  "Más opciones": {
+    "en": "More options",
+    "pt_BR": "Mais opções"
+  },
+  "Marcar como visto": {
+    "en": "Mark as watched",
+    "pt_BR": "Marcar como assistido"
+  },
+  "Marcar como no visto": {
+    "en": "Mark as unwatched",
+    "pt_BR": "Marcar como não assistido"
+  },
+  "Quitar de Seguir viendo": {
+    "en": "Remove from Continue watching",
+    "pt_BR": "Remover de Continuar assistindo"
+  },
+  "Añadir a favoritos": {
+    "en": "Add to favorites",
+    "pt_BR": "Adicionar aos favoritos"
+  },
+  "Quitar de favoritos": {
+    "en": "Remove from favorites",
+    "pt_BR": "Remover dos favoritos"
+  },
+  "Visto": {
+    "en": "Watched",
+    "pt_BR": "Assistido"
+  },
+  "No visto": {
+    "en": "Unwatched",
+    "pt_BR": "Não assistido"
+  },
+  "Todo": {
+    "en": "All",
+    "pt_BR": "Tudo"
+  },
+  "Sagas": {
+    "en": "Franchises",
+    "pt_BR": "Sagas"
+  },
+  "Álbumes": {
+    "en": "Albums",
+    "pt_BR": "Álbuns"
+  },
+  "Artistas": {
+    "en": "Artists",
+    "pt_BR": "Artistas"
+  },
+  "Canciones": {
+    "en": "Songs",
+    "pt_BR": "Músicas"
+  },
+  "Acción": {
+    "en": "Action",
+    "pt_BR": "Ação"
+  },
+  "Aventura": {
+    "en": "Adventure",
+    "pt_BR": "Aventura"
+  },
+  "Comedia y humor": {
+    "en": "Comedy and humor",
+    "pt_BR": "Comédia e humor"
+  },
+  "Comedia": {
+    "en": "Comedy",
+    "pt_BR": "Comédia"
+  },
+  "Ciencia ficción": {
+    "en": "Science fiction",
+    "pt_BR": "Ficção científica"
+  },
+  "Fantasía": {
+    "en": "Fantasy",
+    "pt_BR": "Fantasia"
+  },
+  "Animación": {
+    "en": "Animation",
+    "pt_BR": "Animação"
+  },
+  "Crimen": {
+    "en": "Crime",
+    "pt_BR": "Crime"
+  },
+  "Terror": {
+    "en": "Horror",
+    "pt_BR": "Terror"
+  },
+  "Suspense": {
+    "en": "Thriller",
+    "pt_BR": "Suspense"
+  },
+  "Documental": {
+    "en": "Documentary",
+    "pt_BR": "Documentário"
+  },
+  "Drama": {
+    "en": "Drama",
+    "pt_BR": "Drama"
+  },
+  "Romance": {
+    "en": "Romance",
+    "pt_BR": "Romance"
+  },
+  "Familia": {
+    "en": "Family",
+    "pt_BR": "Família"
+  },
+  "Guerra": {
+    "en": "War",
+    "pt_BR": "Guerra"
+  },
+  "Historia": {
+    "en": "History",
+    "pt_BR": "História"
+  },
+  "Misterio": {
+    "en": "Mystery",
+    "pt_BR": "Mistério"
+  },
+  "Géneros:": {
+    "en": "Genres:",
+    "pt_BR": "Gêneros:"
+  },
+  "Dirección:": {
+    "en": "Directed by:",
+    "pt_BR": "Direção:"
+  },
+  "Guion": {
+    "en": "Written by",
+    "pt_BR": "Roteiro"
+  },
+  "Estudios": {
+    "en": "Studios",
+    "pt_BR": "Estúdios"
+  },
+  "Países": {
+    "en": "Countries",
+    "pt_BR": "Países"
+  },
+  "Etiquetas": {
+    "en": "Tags",
+    "pt_BR": "Etiquetas"
+  },
+  "Reparto y equipo": {
+    "en": "Cast and crew",
+    "pt_BR": "Elenco e equipe"
+  },
+  "Reparto": {
+    "en": "Cast",
+    "pt_BR": "Elenco"
+  },
+  "Biografía": {
+    "en": "Biography",
+    "pt_BR": "Biografia"
+  },
+  "Biografía (en inglés)": {
+    "en": "Biography (in English)",
+    "pt_BR": "Biografia (em inglês)"
+  },
+  "Cargando biografía…": {
+    "en": "Loading biography…",
+    "pt_BR": "Carregando biografia…"
+  },
+  "Buscando películas en tu biblioteca…": {
+    "en": "Finding movies in your library…",
+    "pt_BR": "Buscando filmes na sua biblioteca…"
+  },
+  "No hay una biografía disponible.": {
+    "en": "No biography available.",
+    "pt_BR": "Nenhuma biografia disponível."
+  },
+  "No hay películas con esta participación en tu biblioteca.": {
+    "en": "No matching movies in your library.",
+    "pt_BR": "Nenhum filme com esta participação na sua biblioteca."
+  },
+  "No hay películas de este género en tu biblioteca.": {
+    "en": "No movies of this genre in your library.",
+    "pt_BR": "Nenhum filme deste gênero na sua biblioteca."
+  },
+  "La consulta se interrumpió.": {
+    "en": "The request was interrupted.",
+    "pt_BR": "A consulta foi interrompida."
+  },
+  "Biografía y datos: TMDB": {
+    "en": "Biography and data: TMDB",
+    "pt_BR": "Biografia e dados: TMDB"
+  },
+  "Metadatos e imágenes: TMDB": {
+    "en": "Metadata and images: TMDB",
+    "pt_BR": "Metadados e imagens: TMDB"
+  },
+  "Sin sinopsis disponible en los metadatos.": {
+    "en": "No synopsis available in the metadata.",
+    "pt_BR": "Nenhuma sinopse disponível nos metadados."
+  },
+  "Calificación de la comunidad · sobre 10": {
+    "en": "Community rating · out of 10",
+    "pt_BR": "Avaliação da comunidade · de 10"
+  },
+  "Selección guardada para este título": {
+    "en": "Selection saved for this title",
+    "pt_BR": "Seleção salva para este título"
+  },
+  "Leyendo pistas…": {
+    "en": "Reading tracks…",
+    "pt_BR": "Lendo faixas…"
+  },
+  "Cargando títulos…": {
+    "en": "Loading titles…",
+    "pt_BR": "Carregando títulos…"
+  },
+  "Leyendo biblioteca local…": {
+    "en": "Reading local library…",
+    "pt_BR": "Lendo biblioteca local…"
+  },
+  "Actualizar catálogo": {
+    "en": "Refresh library",
+    "pt_BR": "Atualizar biblioteca"
+  },
+  "Agregá carpetas y escanealas desde Configuración → Bibliotecas.": {
+    "en": "Add folders and scan them in Settings → Libraries.",
+    "pt_BR": "Adicione pastas e faça a varredura em Configurações → Bibliotecas."
+  },
+  "No encontramos títulos con esa búsqueda.": {
+    "en": "No titles match your search.",
+    "pt_BR": "Nenhum título corresponde à pesquisa."
+  },
+  "Archivo no disponible: revisá la carpeta o volvé a escanear": {
+    "en": "File unavailable: check the folder or scan again",
+    "pt_BR": "Arquivo indisponível: verifique a pasta ou faça uma nova varredura"
+  },
+  "¿Continuar la reproducción?": {
+    "en": "Resume playback?",
+    "pt_BR": "Continuar a reprodução?"
+  },
+  "Este video": {
+    "en": "This video",
+    "pt_BR": "Este vídeo"
+  },
+  "Empezar de nuevo": {
+    "en": "Start over",
+    "pt_BR": "Começar de novo"
+  },
+  "Transmitir a un dispositivo": {
+    "en": "Cast to a device",
+    "pt_BR": "Transmitir para um dispositivo"
+  },
+  "Sin transmisión activa": {
+    "en": "No active cast session",
+    "pt_BR": "Nenhuma transmissão ativa"
+  },
+  "Elegí una película o episodio y pulsá su icono de transmisión.": {
+    "en": "Choose a movie or episode and click its cast icon.",
+    "pt_BR": "Escolha um filme ou episódio e clique no ícone de transmissão."
+  },
+  "Buscando dispositivos…": {
+    "en": "Finding devices…",
+    "pt_BR": "Buscando dispositivos…"
+  },
+  "IP del Chromecast": {
+    "en": "Chromecast IP address",
+    "pt_BR": "Endereço IP do Chromecast"
+  },
+  "Leyendo pistas de audio…": {
+    "en": "Reading audio tracks…",
+    "pt_BR": "Lendo faixas de áudio…"
+  },
+  "Subtítulos de texto": {
+    "en": "Text subtitles",
+    "pt_BR": "Legendas de texto"
+  },
+  "Continuar desde el punto guardado": {
+    "en": "Resume from saved position",
+    "pt_BR": "Continuar da posição salva"
+  },
+  "Reproducir el siguiente título automáticamente": {
+    "en": "Play the next title automatically",
+    "pt_BR": "Reproduzir o próximo título automaticamente"
+  },
+  "Opciones de reproducción": {
+    "en": "Playback options",
+    "pt_BR": "Opções de reprodução"
+  },
+  "Transmitir": {
+    "en": "Cast",
+    "pt_BR": "Transmitir"
+  },
+  "Leyendo el archivo…": {
+    "en": "Reading file…",
+    "pt_BR": "Lendo arquivo…"
+  },
+  "Siguiente título": {
+    "en": "Next title",
+    "pt_BR": "Próximo título"
+  },
+  "Volumen del TV": {
+    "en": "TV volume",
+    "pt_BR": "Volume da TV"
+  },
+  "Podés cerrar la ventana: la transmisión continúa en segundo plano.": {
+    "en": "You can close the window: casting continues in the background.",
+    "pt_BR": "Você pode fechar a janela: a transmissão continua em segundo plano."
+  },
+  "No se encontraron dispositivos. Comprobá que el TV esté encendido y en la misma red.": {
+    "en": "No devices found. Check that your TV is on and on the same network.",
+    "pt_BR": "Nenhum dispositivo encontrado. Verifique se a TV está ligada e na mesma rede."
+  },
+  "Elegí dónde reproducir.": {
+    "en": "Choose where to play.",
+    "pt_BR": "Escolha onde reproduzir."
+  },
+  "Conectando con el TV…": {
+    "en": "Connecting to TV…",
+    "pt_BR": "Conectando à TV…"
+  },
+  "Preparando reproducción…": {
+    "en": "Preparing playback…",
+    "pt_BR": "Preparando reprodução…"
+  },
+  "Error de transmisión": {
+    "en": "Casting error",
+    "pt_BR": "Erro de transmissão"
+  },
+  "En pausa": {
+    "en": "Paused",
+    "pt_BR": "Em pausa"
+  },
+  "Reproduciendo": {
+    "en": "Playing",
+    "pt_BR": "Reproduzindo"
+  },
+  "Transmisión finalizada.": {
+    "en": "Casting ended.",
+    "pt_BR": "Transmissão encerrada."
+  },
+  "Apariencia": {
+    "en": "Appearance",
+    "pt_BR": "Aparência"
+  },
+  "Variantes oscuras de Dejotaerre; el logo conserva su identidad.": {
+    "en": "Dejotaerre appearance; the logo keeps its identity.",
+    "pt_BR": "Aparência Dejotaerre; o logo mantém sua identidade."
+  },
+  "Tema": {
+    "en": "Theme",
+    "pt_BR": "Tema"
+  },
+  "Color de resaltado": {
+    "en": "Accent color",
+    "pt_BR": "Cor de destaque"
+  },
+  "Rojo": {
+    "en": "Red",
+    "pt_BR": "Vermelho"
+  },
+  "Azul": {
+    "en": "Blue",
+    "pt_BR": "Azul"
+  },
+  "Ámbar": {
+    "en": "Amber",
+    "pt_BR": "Âmbar"
+  },
+  "Verde azulado": {
+    "en": "Teal",
+    "pt_BR": "Verde-azulado"
+  },
+  "Verde": {
+    "en": "Green",
+    "pt_BR": "Verde"
+  },
+  "Naranja": {
+    "en": "Orange",
+    "pt_BR": "Laranja"
+  },
+  "Rosa": {
+    "en": "Pink",
+    "pt_BR": "Rosa"
+  },
+  "Violeta": {
+    "en": "Purple",
+    "pt_BR": "Roxo"
+  },
+  "Gris": {
+    "en": "Gray",
+    "pt_BR": "Cinza"
+  },
+  "Idioma de los títulos": {
+    "en": "Title language",
+    "pt_BR": "Idioma dos títulos"
+  },
+  "Título de la biblioteca (español si está disponible)": {
+    "en": "Library title (Spanish when available)",
+    "pt_BR": "Título da biblioteca (espanhol quando disponível)"
+  },
+  "Idioma original": {
+    "en": "Original language",
+    "pt_BR": "Idioma original"
+  },
+  "Si falta el título inglés, se conserva el original o el nombre disponible.": {
+    "en": "If the English title is missing, the original or available title is kept.",
+    "pt_BR": "Se o título em inglês não existir, será mantido o original ou o disponível."
+  },
+  "Volumen inicial e idioma preferido para los próximos videos. El volumen de la película actual se conserva.": {
+    "en": "Initial volume and preferred language for future videos. The current movie volume is preserved.",
+    "pt_BR": "Volume inicial e idioma preferido para os próximos vídeos. O volume do filme atual é preservado."
+  },
+  "Volumen al iniciar": {
+    "en": "Initial volume",
+    "pt_BR": "Volume inicial"
+  },
+  "Idioma preferido": {
+    "en": "Preferred language",
+    "pt_BR": "Idioma preferido"
+  },
+  "Vista previa": {
+    "en": "Preview",
+    "pt_BR": "Prévia"
+  },
+  "Vista previa · Preferencias generales": {
+    "en": "Preview · Global preferences",
+    "pt_BR": "Prévia · Preferências gerais"
+  },
+  "Vista aproximada antes de guardar. El aspecto final puede variar; los subtítulos en imagen conservan su apariencia.": {
+    "en": "Preview before saving. Final rendering may vary; image subtitles retain their appearance.",
+    "pt_BR": "Prévia antes de salvar. O resultado final pode variar; legendas em imagem mantêm sua aparência."
+  },
+  "Tamaño y posición se aplican al guardar. El color afecta a subtítulos de texto; los subtítulos en imagen conservan su apariencia.": {
+    "en": "Size and position apply when saved. Color affects text subtitles; image subtitles retain their appearance.",
+    "pt_BR": "Tamanho e posição são aplicados ao salvar. A cor afeta legendas de texto; legendas em imagem mantêm sua aparência."
+  },
+  "Tipo de letra": {
+    "en": "Font",
+    "pt_BR": "Fonte"
+  },
+  "Borde negro": {
+    "en": "Black outline",
+    "pt_BR": "Contorno preto"
+  },
+  "Sombra": {
+    "en": "Shadow",
+    "pt_BR": "Sombra"
+  },
+  "Tamaño (1 = original)": {
+    "en": "Size (1 = original)",
+    "pt_BR": "Tamanho (1 = original)"
+  },
+  "Posición (100 = borde inferior)": {
+    "en": "Position (100 = bottom)",
+    "pt_BR": "Posição (100 = inferior)"
+  },
+  "Color del texto": {
+    "en": "Text color",
+    "pt_BR": "Cor do texto"
+  },
+  "Blanco": {
+    "en": "White",
+    "pt_BR": "Branco"
+  },
+  "Amarillo": {
+    "en": "Yellow",
+    "pt_BR": "Amarelo"
+  },
+  "Marfil": {
+    "en": "Ivory",
+    "pt_BR": "Marfim"
+  },
+  "Así se verán tus subtítulos": {
+    "en": "This is how your subtitles will look",
+    "pt_BR": "É assim que suas legendas ficarão"
+  },
+  "Sincronización": {
+    "en": "Synchronization",
+    "pt_BR": "Sincronização"
+  },
+  "Valores positivos retrasan la pista respecto del video. Se guardan solo para este título.": {
+    "en": "Positive values delay the track relative to the video. Saved for this title only.",
+    "pt_BR": "Valores positivos atrasam a faixa em relação ao vídeo. Salvos apenas para este título."
+  },
+  "Valores positivos retrasan la pista respecto del video. Se aplican a los títulos sin configuración propia.": {
+    "en": "Positive values delay the track relative to the video. Applies to titles without custom settings.",
+    "pt_BR": "Valores positivos atrasam a faixa em relação ao vídeo. Aplicados aos títulos sem configurações próprias."
+  },
+  "Retardo de audio (segundos)": {
+    "en": "Audio delay (seconds)",
+    "pt_BR": "Atraso do áudio (segundos)"
+  },
+  "Retardo de subtítulos (segundos)": {
+    "en": "Subtitle delay (seconds)",
+    "pt_BR": "Atraso das legendas (segundos)"
+  },
+  "Reproducción": {
+    "en": "Playback",
+    "pt_BR": "Reprodução"
+  },
+  "La aceleración automática utiliza la GPU cuando el formato lo permite.": {
+    "en": "Automatic acceleration uses the GPU when the format allows it.",
+    "pt_BR": "A aceleração automática usa a GPU quando o formato permite."
+  },
+  "Aceleración por hardware": {
+    "en": "Hardware acceleration",
+    "pt_BR": "Aceleração por hardware"
+  },
+  "Estilos de subtítulos": {
+    "en": "Subtitle styles",
+    "pt_BR": "Estilos de legendas"
+  },
+  "ASS/SSA puede incluir estilos propios. Activá esta opción para imponer tus preferencias de texto y posición.": {
+    "en": "ASS/SSA may include its own styles. Enable this to override them with your text and position preferences.",
+    "pt_BR": "ASS/SSA pode incluir estilos próprios. Ative para substituí-los pelas suas preferências de texto e posição."
+  },
+  "Reemplazar estilos ASS/SSA": {
+    "en": "Override ASS/SSA styles",
+    "pt_BR": "Substituir estilos ASS/SSA"
+  },
+  "Guardar preferencias": {
+    "en": "Save preferences",
+    "pt_BR": "Salvar preferências"
+  },
+  "Cerrar sin guardar descarta los cambios. Restaurar solo modifica este formulario hasta que guardes.": {
+    "en": "Closing without saving discards changes. Reset only changes this form until you save.",
+    "pt_BR": "Fechar sem salvar descarta as alterações. Restaurar modifica apenas este formulário até você salvar."
+  },
+  "Preferencias guardadas y aplicadas. Los idiomas se usarán al abrir el próximo video.": {
+    "en": "Preferences saved and applied. Languages apply to the next video.",
+    "pt_BR": "Preferências salvas e aplicadas. Os idiomas serão usados no próximo vídeo."
+  },
+  "Estos cambios se guardan solo para el título actual.": {
+    "en": "These changes apply to the current title only.",
+    "pt_BR": "Estas alterações são salvas apenas para o título atual."
+  },
+  "Estos cambios se guardan como preferencias generales.": {
+    "en": "These changes are saved as global preferences.",
+    "pt_BR": "Estas alterações são salvas como preferências gerais."
+  },
+  "Se guardan juntas las opciones de General y Avanzadas.": {
+    "en": "General and Advanced options are saved together.",
+    "pt_BR": "As opções Gerais e Avançadas são salvas juntas."
+  },
+  "Solo este título": {
+    "en": "This title only",
+    "pt_BR": "Somente este título"
+  },
+  "Preferencias generales": {
+    "en": "Global preferences",
+    "pt_BR": "Preferências gerais"
+  },
+  "Editar solo este título": {
+    "en": "Edit this title only",
+    "pt_BR": "Editar somente este título"
+  },
+  "Editar preferencias generales": {
+    "en": "Edit global preferences",
+    "pt_BR": "Editar preferências gerais"
+  },
+  "Abrí una película para guardar opciones específicas de ese título.": {
+    "en": "Open a movie to save settings for that title.",
+    "pt_BR": "Abra um filme para salvar configurações específicas para ele."
+  },
+  "Usar preferencias generales": {
+    "en": "Use global preferences",
+    "pt_BR": "Usar preferências gerais"
+  },
+  "Carpetas locales y NAS": {
+    "en": "Local and NAS folders",
+    "pt_BR": "Pastas locais e NAS"
+  },
+  "Tipo de la nueva carpeta": {
+    "en": "New folder type",
+    "pt_BR": "Tipo da nova pasta"
+  },
+  "Añadir carpeta…": {
+    "en": "Add folder…",
+    "pt_BR": "Adicionar pasta…"
+  },
+  "Escanear bibliotecas": {
+    "en": "Scan libraries",
+    "pt_BR": "Examinar bibliotecas"
+  },
+  "Carpetas incluidas": {
+    "en": "Included folders",
+    "pt_BR": "Pastas incluídas"
+  },
+  "Quitar": {
+    "en": "Remove",
+    "pt_BR": "Remover"
+  },
+  "Retirar del catálogo sin borrar archivos": {
+    "en": "Remove from library without deleting files",
+    "pt_BR": "Remover da biblioteca sem excluir arquivos"
+  },
+  "Añadir carpeta multimedia": {
+    "en": "Add media folder",
+    "pt_BR": "Adicionar pasta de mídia"
+  },
+  "Escaneando… Podés seguir usando el reproductor.": {
+    "en": "Scanning… You can keep using the player.",
+    "pt_BR": "Examinando… Você pode continuar usando o reprodutor."
+  },
+  "Leyendo la biblioteca local…": {
+    "en": "Reading local library…",
+    "pt_BR": "Lendo biblioteca local…"
+  },
+  "Biblioteca SQLite local. Añadí carpetas y ejecutá el escaneo.": {
+    "en": "Local SQLite library. Add folders and run a scan.",
+    "pt_BR": "Biblioteca SQLite local. Adicione pastas e execute a varredura."
+  },
+  "Metadatos en Internet": {
+    "en": "Online metadata",
+    "pt_BR": "Metadados na Internet"
+  },
+  "Guardar clave": {
+    "en": "Save key",
+    "pt_BR": "Salvar chave"
+  },
+  "Probar conexión": {
+    "en": "Test connection",
+    "pt_BR": "Testar conexão"
+  },
+  "Comprobando configuración…": {
+    "en": "Checking settings…",
+    "pt_BR": "Verificando configurações…"
+  },
+  "Ya hay una clave guardada. Dejá el campo vacío para conservarla.": {
+    "en": "A key is already saved. Leave the field empty to keep it.",
+    "pt_BR": "Já existe uma chave salva. Deixe o campo vazio para mantê-la."
+  },
+  "Todavía no hay una clave guardada.": {
+    "en": "No key has been saved yet.",
+    "pt_BR": "Nenhuma chave foi salva ainda."
+  },
+  "Clave API o token de lectura de TMDB": {
+    "en": "TMDB API key or read access token",
+    "pt_BR": "Chave de API ou token de leitura do TMDB"
+  },
+  "Registrar la clave de Projektor en TMDB": {
+    "en": "Register an API key at TMDB",
+    "pt_BR": "Registrar uma chave de API no TMDB"
+  },
+  "Subtítulos automáticos": {
+    "en": "Automatic subtitles",
+    "pt_BR": "Legendas automáticas"
+  },
+  "Guardando metadatos y descargando imágenes…": {
+    "en": "Saving metadata and downloading images…",
+    "pt_BR": "Salvando metadados e baixando imagens…"
+  },
+  "Guardado. Actualizá la biblioteca para ver los cambios.": {
+    "en": "Saved. Refresh the library to see changes.",
+    "pt_BR": "Salvo. Atualize a biblioteca para ver as alterações."
+  },
+  "Buscar o corregir identificación": {
+    "en": "Find or correct identification",
+    "pt_BR": "Buscar ou corrigir identificação"
+  },
+  "Buscar o corregir identificación…": {
+    "en": "Find or correct identification…",
+    "pt_BR": "Buscar ou corrigir identificação…"
+  },
+  "Título u otro nombre": {
+    "en": "Title or alternative name",
+    "pt_BR": "Título ou nome alternativo"
+  },
+  "Año opcional": {
+    "en": "Year (optional)",
+    "pt_BR": "Ano (opcional)"
+  },
+  "Buscar": {
+    "en": "Search",
+    "pt_BR": "Buscar"
+  },
+  "Buscando…": {
+    "en": "Searching…",
+    "pt_BR": "Buscando…"
+  },
+  "Usar esta identificación": {
+    "en": "Use this match",
+    "pt_BR": "Usar esta identificação"
+  },
+  "Ver en TMDB": {
+    "en": "View on TMDB",
+    "pt_BR": "Ver no TMDB"
+  },
+  "Volver a los metadatos locales": {
+    "en": "Restore local metadata",
+    "pt_BR": "Restaurar metadados locais"
+  },
+  "Datos e imágenes de TMDB": {
+    "en": "Data and images from TMDB",
+    "pt_BR": "Dados e imagens do TMDB"
+  },
+  "Sin sinopsis disponible en español.": {
+    "en": "No Spanish synopsis available.",
+    "pt_BR": "Nenhuma sinopse disponível em espanhol."
+  },
+  "Podés cambiar el título o quitar el año para ampliar la búsqueda. No se guarda nada hasta elegir un resultado.": {
+    "en": "Change the title or remove the year to broaden your search. Nothing is saved until you choose a result.",
+    "pt_BR": "Altere o título ou remova o ano para ampliar a pesquisa. Nada é salvo até escolher um resultado."
+  },
+  "Quita la identificación de Internet y recupera los datos del último escaneo": {
+    "en": "Remove online identification and restore the last scan data",
+    "pt_BR": "Remover identificação da Internet e restaurar dados da última varredura"
+  },
+  "Sin coincidencias. Probá otro título o quitá el año.": {
+    "en": "No matches. Try another title or remove the year.",
+    "pt_BR": "Nenhuma correspondência. Tente outro título ou remova o ano."
+  },
+  "Revisá título, año y sinopsis antes de elegir. Podés abrir la ficha de TMDB para comparar.": {
+    "en": "Check title, year and synopsis before choosing. Open the TMDB page to compare.",
+    "pt_BR": "Confira título, ano e sinopse antes de escolher. Abra a página do TMDB para comparar."
+  },
+  "Continuar desde {}": {
+    "en": "Resume from {}",
+    "pt_BR": "Continuar de {}"
+  },
+  "Faltan {} min": {
+    "en": "{} min remaining",
+    "pt_BR": "Faltam {} min"
+  },
+  "Faltan {} h {} min": {
+    "en": "{} h {} min remaining",
+    "pt_BR": "Faltam {} h {} min"
+  },
+  "Termina a las {}": {
+    "en": "Ends at {}",
+    "pt_BR": "Termina às {}"
+  },
+  "{} películas": {
+    "en": "{} movies",
+    "pt_BR": "{} filmes"
+  },
+  "{} películas en tu biblioteca": {
+    "en": "{} movies in your library",
+    "pt_BR": "{} filmes na sua biblioteca"
+  },
+  "Resultados · {} títulos": {
+    "en": "Results · {} titles",
+    "pt_BR": "Resultados · {} títulos"
+  },
+  "BIBLIOTECA LOCAL  ·  {} películas  ·  {} series": {
+    "en": "LOCAL LIBRARY  ·  {} movies  ·  {} TV shows",
+    "pt_BR": "BIBLIOTECA LOCAL  ·  {} filmes  ·  {} séries"
+  },
+  "Música · {} álbumes · {} artistas · {} canciones": {
+    "en": "Music · {} albums · {} artists · {} songs",
+    "pt_BR": "Música · {} álbuns · {} artistas · {} músicas"
+  },
+  "Opciones de {}": {
+    "en": "Options for {}",
+    "pt_BR": "Opções de {}"
+  },
+  "Reproducir {}": {
+    "en": "Play {}",
+    "pt_BR": "Reproduzir {}"
+  },
+  "Ver películas de {}": {
+    "en": "View {} movies",
+    "pt_BR": "Ver filmes de {}"
+  },
+  "Configuración · {}": {
+    "en": "Settings · {}",
+    "pt_BR": "Configurações · {}"
+  },
+  "Vista previa · {}": {
+    "en": "Preview · {}",
+    "pt_BR": "Prévia · {}"
+  },
+  "{}\nLa dejaste en {}.": {
+    "en": "{}\nYou stopped at {}.",
+    "pt_BR": "{}\nVocê parou em {}."
+  },
+  "Decodificación por CPU": {
+    "en": "CPU decoding",
+    "pt_BR": "Decodificação pela CPU"
+  },
+  "Decodificación GPU: {}": {
+    "en": "GPU decoding: {}",
+    "pt_BR": "Decodificação pela GPU: {}"
+  },
+  "Conexión con TMDB verificada.": {
+    "en": "TMDB connection verified.",
+    "pt_BR": "Conexão com TMDB verificada."
+  },
+  "Clave guardada.": {
+    "en": "Key saved.",
+    "pt_BR": "Chave salva."
+  },
+  "Conexión con OpenSubtitles verificada.": {
+    "en": "OpenSubtitles connection verified.",
+    "pt_BR": "Conexão com OpenSubtitles verificada."
+  },
+  "▶  Reproducir": {
+    "en": "▶  Play",
+    "pt_BR": "▶  Reproduzir"
+  },
+  "Esperando video": {
+    "en": "Waiting for video",
+    "pt_BR": "Aguardando vídeo"
+  },
+  "Por defecto": {
+    "en": "Default",
+    "pt_BR": "Padrão"
+  },
+  "Restablecer este título a las preferencias generales": {
+    "en": "Reset this title to global preferences",
+    "pt_BR": "Restaurar preferências gerais para este título"
+  },
+  "Abriendo video…": {
+    "en": "Opening video…",
+    "pt_BR": "Abrindo vídeo…"
+  },
+  "Archivo no disponible": {
+    "en": "File unavailable",
+    "pt_BR": "Arquivo indisponível"
+  },
+  "Buscando en TMDB…": {
+    "en": "Searching TMDB…",
+    "pt_BR": "Buscando no TMDB…"
+  },
+  "Cargando carpetas…": {
+    "en": "Loading folders…",
+    "pt_BR": "Carregando pastas…"
+  },
+  "Clave API de OpenSubtitles": {
+    "en": "OpenSubtitles API key",
+    "pt_BR": "Chave de API do OpenSubtitles"
+  },
+  "Conectando con OpenSubtitles…": {
+    "en": "Connecting to OpenSubtitles…",
+    "pt_BR": "Conectando ao OpenSubtitles…"
+  },
+  "Conectando con TMDB…": {
+    "en": "Connecting to TMDB…",
+    "pt_BR": "Conectando ao TMDB…"
+  },
+  "Detener el video y volver (Escape)": {
+    "en": "Stop video and go back (Escape)",
+    "pt_BR": "Parar vídeo e voltar (Escape)"
+  },
+  "Guardando clave…": {
+    "en": "Saving key…",
+    "pt_BR": "Salvando chave…"
+  },
+  "Metadatos: The Movie Database (TMDB).": {
+    "en": "Metadata: The Movie Database (TMDB).",
+    "pt_BR": "Metadados: The Movie Database (TMDB)."
+  },
+  "Pantalla completa (F / F11)": {
+    "en": "Fullscreen (F / F11)",
+    "pt_BR": "Tela cheia (F / F11)"
+  },
+  "Pista de audio (A / Shift+A)": {
+    "en": "Audio track (A / Shift+A)",
+    "pt_BR": "Faixa de áudio (A / Shift+A)"
+  },
+  "Vista previa no disponible": {
+    "en": "Preview unavailable",
+    "pt_BR": "Prévia indisponível"
+  },
+  "Volver a la ficha anterior": {
+    "en": "Back to previous details",
+    "pt_BR": "Voltar à ficha anterior"
+  },
+  "Volver a usar los valores generales": {
+    "en": "Use global settings again",
+    "pt_BR": "Voltar às configurações gerais"
+  },
+  "← Volver a la biblioteca": {
+    "en": "← Back to library",
+    "pt_BR": "← Voltar à biblioteca"
+  },
+  "✓ Visto": {
+    "en": "✓ Watched",
+    "pt_BR": "✓ Assistido"
+  },
+  "Estas acciones se guardan al ejecutarlas. Con Projektor abierto, se buscan títulos nuevos cada 30 segundos y se espera a que la copia deje de cambiar. Los subtítulos nuevos se guardan junto al video, sin reemplazar los existentes. Quitar una carpeta no borra archivos ni progreso.": {
+    "en": "These actions are saved immediately. While Projektor is open, new titles are checked every 30 seconds after file copying settles. New subtitles are saved beside the video without replacing existing ones. Removing a folder does not delete files or progress.",
+    "pt_BR": "Estas ações são salvas imediatamente. Com o Projektor aberto, novos títulos são verificados a cada 30 segundos, após a cópia terminar. Novas legendas são salvas junto ao vídeo, sem substituir as existentes. Remover uma pasta não exclui arquivos nem progresso."
+  },
+  "OpenSubtitles · Solo español y coincidencia exacta con el archivo. Se conservan los subtítulos existentes. Las descargas dependen de disponibilidad y cupo.": {
+    "en": "OpenSubtitles · Spanish only, with exact file matching. Existing subtitles are preserved. Downloads depend on availability and quota.",
+    "pt_BR": "OpenSubtitles · Apenas espanhol e correspondência exata com o arquivo. As legendas existentes são preservadas. Os downloads dependem da disponibilidade e da cota."
+  },
+  "TMDB · Películas y series en español. La clave se guarda al pulsar Guardar clave. Los títulos nuevos se identifican automáticamente si la coincidencia es clara; podés corregirla desde ⋮.": {
+    "en": "TMDB · Movie and TV metadata in Spanish. Click Save key to store your key. New titles are identified automatically when a clear match exists; use ⋮ to correct it.",
+    "pt_BR": "TMDB · Metadados de filmes e séries em espanhol. Clique em Salvar chave para armazená-la. Novos títulos são identificados automaticamente quando há uma correspondência clara; use ⋮ para corrigi-la."
+  },
+  "Silenciado": {
+    "en": "Muted",
+    "pt_BR": "Sem som"
+  },
+  "Sonido activado": {
+    "en": "Sound on",
+    "pt_BR": "Som ativado"
+  },
+  "Desactivado": {
+    "en": "Off",
+    "pt_BR": "Desativado"
+  },
+  "Falta 1 min": {
+    "en": "1 min remaining",
+    "pt_BR": "Falta 1 min"
+  },
+  "Pantalla completa": {
+    "en": "Fullscreen",
+    "pt_BR": "Tela cheia"
+  },
+  "Modo ventana": {
+    "en": "Windowed",
+    "pt_BR": "Modo janela"
+  },
+  "Pista cambiada; no se pudo guardar la preferencia": {
+    "en": "Track changed; could not save preference",
+    "pt_BR": "Faixa alterada; não foi possível salvar a preferência"
+  },
+  "Audio: {}": {
+    "en": "Audio: {}",
+    "pt_BR": "Áudio: {}"
+  },
+  "Subtítulos: {}": {
+    "en": "Subtitles: {}",
+    "pt_BR": "Legendas: {}"
+  },
+  "Volumen {}%": {
+    "en": "Volume {}%",
+    "pt_BR": "Volume {}%"
+  },
+  "Título actual: {}. Cambiar de ámbito descarta el formulario sin guardar.": {
+    "en": "Current title: {}. Switching scope discards unsaved changes.",
+    "pt_BR": "Título atual: {}. Alterar o escopo descarta alterações não salvas."
+  },
+  "Carpeta añadida. Escaneá para incorporar los videos.": {
+    "en": "Folder added. Scan to import videos.",
+    "pt_BR": "Pasta adicionada. Faça a varredura para importar vídeos."
+  },
+  "Carpeta retirada del catálogo; archivos y progreso conservados.": {
+    "en": "Folder removed from library; files and progress preserved.",
+    "pt_BR": "Pasta removida da biblioteca; arquivos e progresso preservados."
+  },
+  "Clave de OpenSubtitles no válida.": {
+    "en": "Invalid OpenSubtitles key.",
+    "pt_BR": "Chave do OpenSubtitles inválida."
+  },
+  "Clave guardada. Usá «Probar conexión» para verificarla.": {
+    "en": "Key saved. Use Test connection to verify it.",
+    "pt_BR": "Chave salva. Use Testar conexão para verificá-la."
+  },
+  "Configurá la clave de TMDB en Configuración → Bibliotecas → Metadatos en Internet.": {
+    "en": "Set your TMDB key in Settings → Libraries → Online metadata.",
+    "pt_BR": "Configure a chave do TMDB em Configurações → Bibliotecas → Metadados na Internet."
+  },
+  "El Chromecast rechazó el video o no pudo acceder a la transmisión de la PC.": {
+    "en": "Chromecast rejected the video or could not access the PC stream.",
+    "pt_BR": "O Chromecast rejeitou o vídeo ou não conseguiu acessar a transmissão do PC."
+  },
+  "El TV no empezó a reproducir. Comprobá la red y el firewall de la PC.": {
+    "en": "The TV did not start playback. Check the network and PC firewall.",
+    "pt_BR": "A TV não iniciou a reprodução. Verifique a rede e o firewall do PC."
+  },
+  "El TV no pudo cargar la transmisión de la PC.": {
+    "en": "The TV could not load the PC stream.",
+    "pt_BR": "A TV não conseguiu carregar a transmissão do PC."
+  },
+  "El archivo no está disponible.": {
+    "en": "The file is unavailable.",
+    "pt_BR": "O arquivo está indisponível."
+  },
+  "El archivo todavía no tiene una duración válida": {
+    "en": "The file does not have a valid duration yet",
+    "pt_BR": "O arquivo ainda não tem uma duração válida"
+  },
+  "El año debe tener cuatro cifras, o quedar vacío.": {
+    "en": "Enter a four-digit year or leave it empty.",
+    "pt_BR": "Digite um ano com quatro dígitos ou deixe em branco."
+  },
+  "El puerto 8765 está ocupado. Detené la otra transmisión e intentá nuevamente.": {
+    "en": "Port 8765 is busy. Stop the other stream and try again.",
+    "pt_BR": "A porta 8765 está ocupada. Pare a outra transmissão e tente novamente."
+  },
+  "El título no existe en TMDB.": {
+    "en": "This title does not exist on TMDB.",
+    "pt_BR": "O título não existe no TMDB."
+  },
+  "El título ya no pertenece a la biblioteca. Actualizá el catálogo.": {
+    "en": "The title is no longer in your library. Refresh the library.",
+    "pt_BR": "O título não está mais na biblioteca. Atualize o catálogo."
+  },
+  "Enlace de subtítulos inválido": {
+    "en": "Invalid subtitle link",
+    "pt_BR": "Link de legendas inválido"
+  },
+  "Error de lectura; catálogo conservado": {
+    "en": "Read error; library preserved",
+    "pt_BR": "Erro de leitura; catálogo preservado"
+  },
+  "Escribí un título para buscar.": {
+    "en": "Enter a title to search.",
+    "pt_BR": "Digite um título para pesquisar."
+  },
+  "Identificación existente conservada.": {
+    "en": "Existing identification preserved.",
+    "pt_BR": "Identificação existente preservada."
+  },
+  "Identificación y carátulas guardadas.": {
+    "en": "Identification and artwork saved.",
+    "pt_BR": "Identificação e capas salvas."
+  },
+  "Identificador de TMDB inválido": {
+    "en": "Invalid TMDB identifier",
+    "pt_BR": "Identificador do TMDB inválido"
+  },
+  "Identificá la serie desde su ficha.": {
+    "en": "Identify the TV show from its details page.",
+    "pt_BR": "Identifique a série pela sua ficha."
+  },
+  "Imagen inválida o demasiado grande": {
+    "en": "Invalid or oversized image",
+    "pt_BR": "Imagem inválida ou grande demais"
+  },
+  "Indicá la IP local IPv4 del Chromecast.": {
+    "en": "Enter the Chromecast local IPv4 address.",
+    "pt_BR": "Informe o endereço IPv4 local do Chromecast."
+  },
+  "Ingresá una clave API o token de lectura válido de TMDB": {
+    "en": "Enter a valid TMDB API key or read token",
+    "pt_BR": "Digite uma chave de API ou token de leitura válido do TMDB"
+  },
+  "Ingresá una clave API válida.": {
+    "en": "Enter a valid API key.",
+    "pt_BR": "Digite uma chave de API válida."
+  },
+  "La base pertenece a una versión más reciente de Projektor": {
+    "en": "The database belongs to a newer Projektor version",
+    "pt_BR": "O banco de dados pertence a uma versão mais recente do Projektor"
+  },
+  "La carpeta no está disponible": {
+    "en": "The folder is unavailable",
+    "pt_BR": "A pasta está indisponível"
+  },
+  "La carpeta ya está incluida": {
+    "en": "The folder is already included",
+    "pt_BR": "A pasta já está incluída"
+  },
+  "La clave de TMDB no es válida.": {
+    "en": "The TMDB key is invalid.",
+    "pt_BR": "A chave do TMDB é inválida."
+  },
+  "La conversión del video se interrumpió.": {
+    "en": "Video conversion was interrupted.",
+    "pt_BR": "A conversão do vídeo foi interrompida."
+  },
+  "La preparación del video tardó demasiado.": {
+    "en": "Video preparation timed out.",
+    "pt_BR": "A preparação do vídeo demorou demais."
+  },
+  "Metadatos y carátulas descargados": {
+    "en": "Metadata and artwork downloaded",
+    "pt_BR": "Metadados e capas baixados"
+  },
+  "No disponible; catálogo conservado": {
+    "en": "Unavailable; library preserved",
+    "pt_BR": "Indisponível; catálogo preservado"
+  },
+  "No hay subtítulo español con coincidencia exacta": {
+    "en": "No exact-match Spanish subtitle found",
+    "pt_BR": "Nenhuma legenda em espanhol com correspondência exata"
+  },
+  "No hay una identificación inequívoca para la biografía de esta persona.": {
+    "en": "No unambiguous biography match for this person.",
+    "pt_BR": "Nenhuma identificação inequívoca para a biografia desta pessoa."
+  },
+  "No se encontró una pista de video.": {
+    "en": "No video track found.",
+    "pt_BR": "Nenhuma faixa de vídeo encontrada."
+  },
+  "No se pudo conectar con TMDB. Revisá tu conexión e intentá nuevamente.": {
+    "en": "Could not connect to TMDB. Check your connection and try again.",
+    "pt_BR": "Não foi possível conectar ao TMDB. Verifique a conexão e tente novamente."
+  },
+  "No se pudo descargar la carátula. Intentá nuevamente.": {
+    "en": "Could not download artwork. Try again.",
+    "pt_BR": "Não foi possível baixar a capa. Tente novamente."
+  },
+  "No se pudo leer la configuración de TMDB": {
+    "en": "Could not read TMDB settings",
+    "pt_BR": "Não foi possível ler as configurações do TMDB"
+  },
+  "No se pudo obtener la biografía.": {
+    "en": "Could not retrieve the biography.",
+    "pt_BR": "Não foi possível obter a biografia."
+  },
+  "OpenSubtitles no está disponible.": {
+    "en": "OpenSubtitles is unavailable.",
+    "pt_BR": "O OpenSubtitles está indisponível."
+  },
+  "OpenSubtitles pidió esperar antes de continuar.": {
+    "en": "OpenSubtitles requested a delay before continuing.",
+    "pt_BR": "O OpenSubtitles solicitou uma espera antes de continuar."
+  },
+  "OpenSubtitles rechazó la clave.": {
+    "en": "OpenSubtitles rejected the key.",
+    "pt_BR": "O OpenSubtitles rejeitou a chave."
+  },
+  "Operación de metadatos desconocida": {
+    "en": "Unknown metadata operation",
+    "pt_BR": "Operação de metadados desconhecida"
+  },
+  "Operación desconocida": {
+    "en": "Unknown operation",
+    "pt_BR": "Operação desconhecida"
+  },
+  "Preparando transmisión compatible H.264 / AAC (720p)…": {
+    "en": "Preparing compatible H.264 / AAC stream (720p)…",
+    "pt_BR": "Preparando transmissão compatível H.264 / AAC (720p)…"
+  },
+  "Reproducción directa": {
+    "en": "Direct play",
+    "pt_BR": "Reprodução direta"
+  },
+  "Respuesta de identificación inválida": {
+    "en": "Invalid identification response",
+    "pt_BR": "Resposta de identificação inválida"
+  },
+  "Revisar identificación: coincidencia incierta": {
+    "en": "Review identification: uncertain match",
+    "pt_BR": "Revisar identificação: correspondência incerta"
+  },
+  "Se agotó el cupo de subtítulos.": {
+    "en": "Subtitle quota exceeded.",
+    "pt_BR": "A cota de legendas foi esgotada."
+  },
+  "Se detuvo la transmisión por falta de espacio temporal.": {
+    "en": "Casting stopped due to insufficient temporary space.",
+    "pt_BR": "A transmissão parou por falta de espaço temporário."
+  },
+  "Sin título": {
+    "en": "Untitled",
+    "pt_BR": "Sem título"
+  },
+  "Sin álbum": {
+    "en": "Unknown album",
+    "pt_BR": "Álbum desconhecido"
+  },
+  "Subtítulo descargado inválido": {
+    "en": "Invalid downloaded subtitle",
+    "pt_BR": "Legenda baixada inválida"
+  },
+  "Subtítulo español descargado": {
+    "en": "Spanish subtitle downloaded",
+    "pt_BR": "Legenda em espanhol baixada"
+  },
+  "Subtítulo existente conservado": {
+    "en": "Existing subtitle preserved",
+    "pt_BR": "Legenda existente preservada"
+  },
+  "Subtítulo externo conservado": {
+    "en": "External subtitle preserved",
+    "pt_BR": "Legenda externa preservada"
+  },
+  "Subtítulo no compatible.": {
+    "en": "Unsupported subtitle.",
+    "pt_BR": "Legenda incompatível."
+  },
+  "Subtítulos españoles externos": {
+    "en": "External Spanish subtitles",
+    "pt_BR": "Legendas externas em espanhol"
+  },
+  "Subtítulos españoles integrados": {
+    "en": "Embedded Spanish subtitles",
+    "pt_BR": "Legendas embutidas em espanhol"
+  },
+  "TMDB devolvió una ruta de imagen inválida": {
+    "en": "TMDB returned an invalid image path",
+    "pt_BR": "O TMDB retornou um caminho de imagem inválido"
+  },
+  "TMDB no está disponible. Intentá más tarde.": {
+    "en": "TMDB is unavailable. Try again later.",
+    "pt_BR": "O TMDB está indisponível. Tente novamente mais tarde."
+  },
+  "TMDB pidió esperar. Intentá nuevamente en unos segundos.": {
+    "en": "TMDB requested a delay. Try again in a few seconds.",
+    "pt_BR": "O TMDB solicitou uma espera. Tente novamente em alguns segundos."
+  },
+  "TMDB rechazó el acceso.": {
+    "en": "TMDB denied access.",
+    "pt_BR": "O TMDB negou o acesso."
+  },
+  "Tipo de biblioteca inválido": {
+    "en": "Invalid library type",
+    "pt_BR": "Tipo de biblioteca inválido"
+  },
+  "Tipo de ficha no válido.": {
+    "en": "Invalid details type.",
+    "pt_BR": "Tipo de ficha inválido."
+  },
+  "No se pudieron leer las pistas del archivo.": {
+    "en": "Could not read the file tracks.",
+    "pt_BR": "Não foi possível ler as faixas do arquivo."
+  },
+  "No se pudieron buscar dispositivos.": {
+    "en": "Could not discover devices.",
+    "pt_BR": "Não foi possível buscar dispositivos."
+  },
+  "La operación se interrumpió.": {
+    "en": "The operation was interrupted.",
+    "pt_BR": "A operação foi interrompida."
+  },
+  "No se pudo guardar: {}": {
+    "en": "Could not save: {}",
+    "pt_BR": "Não foi possível salvar: {}"
+  },
+  "No se pudo completar la operación: {}": {
+    "en": "Could not complete operation: {}",
+    "pt_BR": "Não foi possível concluir a operação: {}"
+  },
+  "No se pudieron guardar las preferencias: {}": {
+    "en": "Could not save preferences: {}",
+    "pt_BR": "Não foi possível salvar as preferências: {}"
+  },
+  "No se pudo quitar la excepción: {}": {
+    "en": "Could not remove override: {}",
+    "pt_BR": "Não foi possível remover a exceção: {}"
+  },
+  "No se pudo iniciar el video: {}": {
+    "en": "Could not start video: {}",
+    "pt_BR": "Não foi possível iniciar o vídeo: {}"
+  },
+  "No se pudo reproducir el archivo: {}": {
+    "en": "Could not play file: {}",
+    "pt_BR": "Não foi possível reproduzir o arquivo: {}"
+  },
+  "A cast session is already active. Stop it before starting another.": {
+    "en": "A cast session is already active. Stop it before starting another.",
+    "es": "Ya hay una transmisión activa. Detenela antes de iniciar otra.",
+    "pt_BR": "Já existe uma transmissão ativa. Pare antes de iniciar outra."
+  },
+  "Media file is unavailable.": {
+    "en": "Media file is unavailable.",
+    "es": "El archivo no está disponible.",
+    "pt_BR": "O arquivo está indisponível."
+  },
+  "Could not connect to the cast service.": {
+    "en": "Could not connect to the cast service.",
+    "es": "No se pudo conectar con el servicio de transmisión.",
+    "pt_BR": "Não foi possível conectar ao serviço de transmissão."
+  },
+  "Cambiar el destacado cada (segundos)": {
+    "en": "Change featured title every (seconds)",
+    "pt_BR": "Trocar destaque a cada (segundos)"
+  },
+  "De 5 segundos a 5 minutos. Se pausa mientras el mouse o el foco están sobre el destacado.": {
+    "en": "From 5 seconds to 5 minutes. Paused while the pointer or keyboard focus is on the featured title.",
+    "pt_BR": "De 5 segundos a 5 minutos. Pausa enquanto o mouse ou o foco está sobre o destaque."
+  },
+  "Idioma de la interfaz": {
+    "en": "Interface language",
+    "pt_BR": "Idioma da interface"
+  },
+  "Automático (según el sistema)": {
+    "en": "Automatic (system language)",
+    "pt_BR": "Automático (idioma do sistema)"
+  },
+  "Cambia menús, botones y mensajes. Guardá y reiniciá Projektor para aplicarlo; no cambia los metadatos.": {
+    "en": "Changes menus, buttons and messages. Save and restart Projektor to apply; metadata is unchanged.",
+    "pt_BR": "Altera menus, botões e mensagens. Salve e reinicie o Projektor para aplicar; os metadados não mudam."
+  },
+  "Solo cambia los nombres de películas y series; no cambia el idioma de la interfaz.": {
+    "en": "Only changes movie and TV show names; it does not change the interface language.",
+    "pt_BR": "Altera apenas os nomes de filmes e séries; não altera o idioma da interface."
+  },
+  "Reiniciar para aplicar el idioma": {
+    "en": "Restart to apply language",
+    "pt_BR": "Reiniciar para aplicar o idioma"
+  },
+  "Idioma guardado. Pulsá «Reiniciar para aplicar el idioma». La transmisión al TV continúa; la reproducción local se detiene.": {
+    "en": "Language saved. Click “Restart to apply language”. TV casting continues; local playback stops.",
+    "pt_BR": "Idioma salvo. Clique em “Reiniciar para aplicar o idioma”. A transmissão para a TV continua; a reprodução local para."
+  },
+  "Gestionar claves de OpenSubtitles": {
+    "en": "Manage OpenSubtitles keys",
+    "pt_BR": "Gerenciar chaves do OpenSubtitles"
+  },
+  "Nacimiento": {
+    "en": "Born",
+    "pt_BR": "Nascimento"
+  },
+  "Lugar": {
+    "en": "Place",
+    "pt_BR": "Local"
+  },
+  "Fallecimiento": {
+    "en": "Died",
+    "pt_BR": "Falecimento"
+  },
+  "Dirigidas · En tu biblioteca · {} películas": {
+    "en": "Directed · In your library · {} movies",
+    "pt_BR": "Dirigidos · Na sua biblioteca · {} filmes"
+  },
+  "En tu biblioteca · {} películas": {
+    "en": "In your library · {} movies",
+    "pt_BR": "Na sua biblioteca · {} filmes"
+  },
+  "No se pudo reiniciar Projektor. Cerralo y volvé a abrirlo para aplicar el idioma.": {
+    "en": "Could not restart Projektor. Close and reopen it to apply the language.",
+    "pt_BR": "Não foi possível reiniciar o Projektor. Feche e abra novamente para aplicar o idioma."
+  },
+  "{} · {}\nElegí el resultado correcto. Se actualizarán título, sinopsis, año, valoración y carátulas.": {
+    "en": "{} · {}\nChoose the correct result to update title, synopsis, year, rating and artwork.",
+    "pt_BR": "{} · {}\nEscolha o resultado correto para atualizar título, sinopse, ano, avaliação e capas."
+  },
+  "Metadatos: The Movie Database (TMDB).\nThis product uses the TMDB API but is not endorsed or certified by TMDB.": {
+    "en": "Metadata: The Movie Database (TMDB).\nThis product uses the TMDB API but is not endorsed or certified by TMDB.",
+    "pt_BR": "Metadados: The Movie Database (TMDB).\nThis product uses the TMDB API but is not endorsed or certified by TMDB."
+  },
+  "Ver todos ({})": {
+    "en": "View all ({})",
+    "pt_BR": "Ver todos ({})"
+  },
+  "Anterior": {
+    "en": "Previous",
+    "pt_BR": "Anterior"
+  },
+  "Siguiente": {
+    "en": "Next",
+    "pt_BR": "Próximo"
+  },
+  "Nacimiento: {}": {
+    "en": "Born: {}",
+    "pt_BR": "Nascimento: {}"
+  },
+  "Lugar: {}": {
+    "en": "Place: {}",
+    "pt_BR": "Local: {}"
+  },
+  "Fallecimiento: {}": {
+    "en": "Died: {}",
+    "pt_BR": "Falecimento: {}"
+  },
+  "Dirigidas": {
+    "en": "Directed",
+    "pt_BR": "Dirigidos"
+  },
+  "En tu biblioteca": {
+    "en": "In your library",
+    "pt_BR": "Na sua biblioteca"
+  },
+  "{} títulos": {
+    "en": "{} titles",
+    "pt_BR": "{} títulos"
+  },
+  "{} archivos": {
+    "en": "{} files",
+    "pt_BR": "{} arquivos"
+  },
+  "{} videos encontrados": {
+    "en": "{} videos found",
+    "pt_BR": "{} vídeos encontrados"
+  },
+  "{} videos escaneados.": {
+    "en": "{} videos scanned.",
+    "pt_BR": "{} vídeos verificados."
+  },
+  "Pendiente de escanear": {
+    "en": "Waiting to scan",
+    "pt_BR": "Aguardando verificação"
+  },
+  "Hay valores fuera de rango": {
+    "en": "Some values are out of range",
+    "pt_BR": "Há valores fora do intervalo permitido"
+  },
+  "Ubicación del título no disponible": {
+    "en": "Title location unavailable",
+    "pt_BR": "Localização do título indisponível"
+  },
+  "No se pudo inspeccionar el archivo": {
+    "en": "Could not inspect the file",
+    "pt_BR": "Não foi possível inspecionar o arquivo"
+  },
+  "No se pudo leer el archivo": {
+    "en": "Could not read the file",
+    "pt_BR": "Não foi possível ler o arquivo"
+  },
+  "Se agotó el tiempo para leer las pistas": {
+    "en": "Timed out while reading tracks",
+    "pt_BR": "O tempo para ler as faixas esgotou"
+  },
+  "No se pudo crear libmpv": {
+    "en": "Could not create libmpv",
+    "pt_BR": "Não foi possível criar o libmpv"
+  },
+  "El argumento contiene un carácter nulo": {
+    "en": "The argument contains a null character",
+    "pt_BR": "O argumento contém um caractere nulo"
+  },
+  "No se pudo registrar el servicio": {
+    "en": "Could not register the service",
+    "pt_BR": "Não foi possível registrar o serviço"
+  },
+  "Fotogramas perdidos: {}": {
+    "en": "Dropped frames: {}",
+    "pt_BR": "Quadros perdidos: {}"
+  },
+  "Metadatos conservados": {
+    "en": "Metadata preserved",
+    "pt_BR": "Metadados preservados"
+  },
+  "Metadatos locales conservados": {
+    "en": "Local metadata preserved",
+    "pt_BR": "Metadados locais preservados"
+  },
+  "Audio en español": {
+    "en": "Spanish audio",
+    "pt_BR": "Áudio em espanhol"
+  },
+  "Archivo demasiado pequeño para buscar por huella": {
+    "en": "File too small for fingerprint lookup",
+    "pt_BR": "Arquivo pequeno demais para busca por identificação digital"
+  },
+  "No se pudo conectar con OpenSubtitles.": {
+    "en": "Could not connect to OpenSubtitles.",
+    "pt_BR": "Não foi possível conectar ao OpenSubtitles."
+  },
+  "Completado": {
+    "en": "Completed",
+    "pt_BR": "Concluído"
+  },
+  "No se pudo incorporar el archivo": {
+    "en": "Could not add the file",
+    "pt_BR": "Não foi possível adicionar o arquivo"
+  },
+  "Esperando a que termine la copia": {
+    "en": "Waiting for the copy to finish",
+    "pt_BR": "Aguardando a cópia terminar"
+  },
+  "Archivo incompleto, no disponible o error de lectura": {
+    "en": "Incomplete or unavailable file, or read error",
+    "pt_BR": "Arquivo incompleto, indisponível ou erro de leitura"
+  },
+  "No hay espacio temporal suficiente para transmitir.": {
+    "en": "Not enough temporary space to cast.",
+    "pt_BR": "Não há espaço temporário suficiente para transmitir."
+  },
+  "Conversión 720p": {
+    "en": "720p conversion",
+    "pt_BR": "Conversão para 720p"
+  },
+  "No se pudo convertir el video para el TV.": {
+    "en": "Could not convert the video for the TV.",
+    "pt_BR": "Não foi possível converter o vídeo para a TV."
+  },
+  "No se pudo completar la transmisión: {}": {
+    "en": "Could not complete casting: {}",
+    "pt_BR": "Não foi possível concluir a transmissão: {}"
+  },
+  "Se restauraron los metadatos locales.": {
+    "en": "Local metadata restored.",
+    "pt_BR": "Metadados locais restaurados."
+  },
+  "Respuesta de TMDB demasiado grande": {
+    "en": "TMDB response too large",
+    "pt_BR": "Resposta do TMDB grande demais"
+  },
+  "Sin sinopsis disponible.": {
+    "en": "No synopsis available.",
+    "pt_BR": "Sinopse indisponível."
+  },
+  "Idioma de los metadatos": {
+    "en": "Metadata language",
+    "pt_BR": "Idioma dos metadados"
+  },
+  "Cambia menús, botones y mensajes al guardar. Las nuevas descargas de metadatos también usan este idioma.": {
+    "en": "Changes menus, buttons and messages when saved. New metadata downloads also use this language.",
+    "pt_BR": "Altera menus, botões e mensagens ao salvar. Novos downloads de metadados também usam este idioma."
+  },
+  "Preferencias guardadas y aplicadas.": {
+    "en": "Preferences saved and applied.",
+    "pt_BR": "Preferências salvas e aplicadas."
+  },
+  "Western": {
+    "en": "Western",
+    "pt_BR": "Faroeste"
+  },
+  "TMDB · Películas y series en el idioma seleccionado, con inglés como alternativa. La clave se guarda al pulsar Guardar clave. Los títulos nuevos se identifican automáticamente si la coincidencia es clara; podés corregirla desde ⋮.": {
+    "en": "TMDB · Movies and TV shows in the selected language, with English as fallback. The key is saved when you click Save key. New titles are identified automatically when the match is clear; you can correct them from ⋮.",
+    "pt_BR": "TMDB · Filmes e séries no idioma selecionado, com inglês como alternativa. A chave é salva ao clicar em Salvar chave. Novos títulos são identificados automaticamente quando a correspondência é clara; você pode corrigi-los em ⋮."
+  },
+  "Temporada abreviada": {
+    "es": "T",
+    "en": "S",
+    "pt_BR": "T"
+  },
+  "Falta configurar la clave de OpenSubtitles.": {
+    "en": "Configure the OpenSubtitles key first.",
+    "pt_BR": "Configure a chave do OpenSubtitles primeiro."
+  },
+  "Carpetas con incidencias: {}": {
+    "en": "Folders with issues: {}",
+    "pt_BR": "Pastas com problemas: {}"
+  },
+  "{} videos escaneados. Carpetas con incidencias: {}": {
+    "en": "{} videos scanned. Folders with issues: {}",
+    "pt_BR": "{} vídeos verificados. Pastas com problemas: {}"
+  },
+  "BIBLIOTECA LOCAL": {
+    "en": "LOCAL LIBRARY",
+    "pt_BR": "BIBLIOTECA LOCAL"
+  }
+}

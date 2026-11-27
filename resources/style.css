@@ -1,0 +1,64 @@
+@define-color accent_bg_color #e50914;
+@define-color accent_color #ff2634;
+window, .library { background: #09090b; color: #f3f1ed; }
+headerbar { background: #101012; border-bottom: 1px solid #232326; }
+.brand { font-size: 32px; font-weight: 800; color: #e50914; }
+.cinema { background: #08090c; }
+.metadata, .status { color: #b9b6b1; font-size: 12px; }
+.nav-tab { background: transparent; border-radius: 20px; padding: 8px 16px; box-shadow: none; }
+.nav-tab:checked { background: #e50914; color: white; }
+.hero { border-radius: 16px; background: #171719; }
+.hero-shade { background: linear-gradient(90deg, rgba(9,9,11,0.72), rgba(9,9,11,0.42) 42%, rgba(9,9,11,0.08) 75%), linear-gradient(0deg,rgba(9,9,11,0.7),transparent); }
+.hero-title { font-size: 42px; font-weight: 850; color: #ffffff; }
+.hero-description { font-size: 15px; color: #dedbd7; }
+.eyebrow { font-size: 11px; font-weight: 750; letter-spacing: 2px; color: #ff4551; }
+.section-title { font-size: 23px; font-weight: 750; }
+.poster-card { padding: 0; background: transparent; border-radius: 10px; box-shadow: none; border: 2px solid transparent; }
+.poster-card:hover { background: #221318; border-color: #e50914; }
+.artwork { background: #171719; border-radius: 10px; }
+.card-title { font-size: 14px; font-weight: 650; }
+.synopsis { font-size: 16px; line-height: 1.5; }
+progressbar progress, scale trough highlight { background: #e50914; }
+
+.suggested-action { background: #e50914; color: white; }
+.suggested-action:hover { background: #ff2634; }
+
+.player-header { background: linear-gradient(180deg, rgba(0,0,0,0.9), rgba(0,0,0,0.35)); border: none; }
+.player-controls { background: rgba(9,9,11,0.88); padding: 12px 18px; border-radius: 12px; }
+
+.player-osd { background: rgba(12,10,13,0.88); border: 1px solid rgba(255,255,255,0.14); border-radius: 20px; padding: 24px 32px; min-width: 180px; color: #f3f1ed; font-size: 20px; font-weight: 650; }
+.player-osd image { color: #ff2634; }
+.player-osd progressbar trough { min-height: 5px; background: #393438; border-radius: 4px; }
+.player-osd progressbar progress { min-height: 5px; border-radius: 4px; background: #e50914; }
+
+.watch-progress { margin: 0 8px 9px; }
+.watch-progress trough { min-height: 6px; background: rgba(0,0,0,0.8); border-radius: 4px; }
+.watch-progress progress { min-height: 6px; border-radius: 4px; }
+.remaining-time { font-size: 12px; color: #e5e0db; }
+
+.poster-menu { background: rgba(9,9,11,0.92); color: white; border-radius: 20px; min-width: 28px; min-height: 28px; }
+.watched-badge { background: rgba(9,9,11,0.9); color: white; border-radius: 10px; padding: 5px 8px; font-size: 11px; font-weight: 700; }
+
+.carousel-arrow { min-width: 32px; min-height: 32px; padding: 4px; border-radius: 24px; background: #303036; color: #ffffff; }
+.carousel-arrow:hover { background: #50505a; }
+.carousel-arrow:disabled { opacity: 0.3; }
+
+.detail-shade { background: linear-gradient(180deg, rgba(9,9,11,0.16), rgba(9,9,11,0.70) 35%, rgba(9,9,11,0.92)), linear-gradient(90deg,rgba(9,9,11,0.45),rgba(9,9,11,0.1)); }
+.detail-scroll, .detail-scroll > viewport { background: transparent; }
+
+.poster-play { min-width: 48px; min-height: 48px; padding: 0; border-radius: 50%; background: rgba(9,9,11,0.75); color: white; border: 1px solid rgba(255,255,255,0.75); box-shadow: 0 2px 8px rgba(0,0,0,0.45); }
+.poster-play:hover, .poster-play:focus-visible { background: @accent_bg_color; border-color: white; }
+.poster-play:disabled { opacity: 0.3; }
+
+.poster-frame .poster-play { opacity: 0; transition: opacity 160ms ease-out; }
+.poster-frame.poster-hover .poster-play, .poster-frame .poster-play:focus-visible { opacity: 1; }
+.poster-frame.poster-hover .poster-play:disabled { opacity: 0.3; }
+.library-navigation .nav-tab { background: transparent; border-radius: 8px; padding: 8px 10px; }
+.library-navigation .nav-tab:checked { background: alpha(@accent_bg_color, 0.14); }
+
+.detail-rating { color: #ffd166; font-size: 22px; font-weight: 800; }
+.detail-poster-button { padding: 0; border: 0; background: transparent; border-radius: 12px; }
+.detail-poster-icon { opacity: 0; padding: 18px; border-radius: 50%; background: rgba(9,9,11,0.8); color: white; border: 1px solid white; transition: opacity 160ms ease-out; }
+.detail-poster-button:hover .detail-poster-icon, .detail-poster-button:focus-visible .detail-poster-icon { opacity: 1; }
+
+.detail-fact-heading { color: #8ac5ff; font-weight: 700; }

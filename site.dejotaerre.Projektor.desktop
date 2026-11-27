@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Projektor
+Comment=Native media player
+Comment[es]=Reproductor nativo multimedia
+Comment[pt_BR]=Reprodutor de mídia nativo
+Exec=projektor
+Icon=site.dejotaerre.Projektor-square
+Terminal=false
+Categories=AudioVideo;Video;Player;
+StartupNotify=true
+StartupWMClass=site.dejotaerre.Projektor
+DBusActivatable=true

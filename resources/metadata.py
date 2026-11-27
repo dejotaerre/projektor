@@ -1,0 +1,300 @@
+# Funciones del proveedor; se ejecutan junto al catálogo local, sin modificar los medios.
+import urllib.request
+import urllib.parse
+import urllib.error
+import tempfile
+import shutil
+from datetime import datetime
+
+def provider_config_path():
+    return Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home()/'.config'))) / 'projektor/metadata.json'
+
+def provider_config():
+    try:
+        return json.loads(provider_config_path().read_text())
+    except FileNotFoundError:
+        return {}
+    except (ValueError, OSError):
+        raise ValueError('No se pudo leer la configuración de TMDB')
+
+def audit_backup(db=None, config=False):
+    stamp = datetime.now().strftime('%Y%m%d_%H%M%S_%f')
+    root = Path(os.environ.get('XDG_STATE_HOME', str(Path.home()/'.local/state')))/'projektor'
+    backup = root/'backups'/(stamp+'_PROJEKTOR_METADATOS')
+    backup.mkdir(parents=True, mode=0o700)
+    if db is not None:
+        with sqlite3.connect(backup/'library.sqlite') as destination:
+            db.backup(destination)
+    if config and provider_config_path().exists():
+        shutil.copy2(provider_config_path(), backup/'metadata.json')
+        (backup/'metadata.json').chmod(0o600)
+    return root, stamp, backup
+
+def audit_finish(audit, message):
+    root, stamp, backup = audit
+    directory = root/'changes'
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory/(stamp+'_PROJEKTOR_METADATOS.md')).write_text(
+        '# Metadatos de Projektor\n\n'+message+'\n\nRespaldo: '+str(backup)+'\nNo se modificaron medios, progreso, preferencias de reproducción ni Jellyfin.\n')
+
+def save_provider_config():
+    data = json.load(sys.stdin)
+    token = str(data.get('token', '')).strip()
+    if not token:
+        token = provider_config().get('token', '')
+    if not token or len(token) > 4096 or not re.fullmatch(r'[A-Za-z0-9_.-]+', token):
+        raise ValueError('Ingresá una clave API o token de lectura válido de TMDB')
+    audit = audit_backup(config=True)
+    path = provider_config_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp = tempfile.mkstemp(dir=path.parent, prefix='.metadata-')
+    try:
+        with os.fdopen(fd, 'w') as handle:
+            json.dump({'token': token}, handle)
+        os.replace(temp, path)
+    finally:
+        if os.path.exists(temp): os.unlink(temp)
+    audit_finish(audit, 'Credencial de TMDB guardada localmente con permisos 0600. No se incluye en este registro.')
+    return {'message': 'Clave guardada. Usá «Probar conexión» para verificarla.'}
+
+def metadata_language():
+    path = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home()/'.config'))) / 'projektor/settings.json'
+    try: choice = json.loads(path.read_text()).get('interface_language', 0)
+    except (OSError, ValueError): choice = 0
+    if choice in (1, 2, 3): return {1:'es-ES', 2:'en-US', 3:'pt-BR'}[choice]
+    locale = next((os.environ[k] for k in ('LC_ALL','LC_MESSAGES','LANG') if os.environ.get(k)), '').lower().replace('-', '_')
+    if locale == 'es' or locale.startswith('es_'): return 'es-ES'
+    if locale.startswith('pt_br'): return 'pt-BR'
+    return 'en-US'
+
+def api(endpoint, params=None, language=None):
+    token = provider_config().get('token', '')
+    if not token:
+        raise ValueError('Configurá la clave de TMDB en Configuración → Bibliotecas → Metadatos en Internet.')
+    params = dict(params or {})
+    params['language'] = language or metadata_language()
+    headers = {'Accept': 'application/json', 'User-Agent': 'Projektor/0.1'}
+    if re.fullmatch(r'[a-fA-F0-9]{32}', token):
+        params['api_key'] = token
+    else:
+        headers['Authorization'] = 'Bearer '+token
+    request = urllib.request.Request('https://api.themoviedb.org/3/'+endpoint+'?'+urllib.parse.urlencode(params), headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            raw = response.read(4_000_001)
+        if len(raw) > 4_000_000: raise ValueError('Respuesta de TMDB demasiado grande')
+        return json.loads(raw)
+    except urllib.error.HTTPError as error:
+        messages = {401: 'La clave de TMDB no es válida.', 403: 'TMDB rechazó el acceso.', 404: 'El título no existe en TMDB.', 429: 'TMDB pidió esperar. Intentá nuevamente en unos segundos.'}
+        raise ValueError(messages.get(error.code, 'TMDB no está disponible. Intentá más tarde.')) from None
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
+        raise ValueError('No se pudo conectar con TMDB. Revisá tu conexión e intentá nuevamente.') from None
+
+def download_art(remote, size):
+    if not remote: return ''
+    if size not in ('w185', 'w500', 'w1280') or not re.fullmatch(r'/[A-Za-z0-9_-]+\.(jpg|png|webp)', remote):
+        raise ValueError('TMDB devolvió una ruta de imagen inválida')
+    directory = Path(os.environ.get('XDG_DATA_HOME', str(Path.home()/'.local/share')))/'projektor/artwork/tmdb'
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory/(size+'_'+remote[1:])
+    if target.is_file(): return str(target)
+    request = urllib.request.Request('https://image.tmdb.org/t/p/'+size+remote, headers={'User-Agent':'Projektor/0.1'})
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            if not response.headers.get_content_type().startswith('image/'):
+                raise ValueError('La respuesta no es una imagen')
+            data = response.read(8_000_001)
+        if len(data) > 8_000_000 or not data: raise ValueError('Imagen inválida o demasiado grande')
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ValueError('No se pudo descargar la carátula. Intentá nuevamente.') from None
+    fd, temp = tempfile.mkstemp(dir=directory, prefix='.download-')
+    try:
+        with os.fdopen(fd, 'wb') as handle: handle.write(data)
+        os.replace(temp, target)
+    finally:
+        if os.path.exists(temp): os.unlink(temp)
+    return str(target)
+
+def credit_people(db, credits):
+    from concurrent.futures import ThreadPoolExecutor
+    # Reutiliza retratos ya importados cuando el nombre tiene una única imagen local.
+    known = {}
+    for row in db.execute('SELECT data FROM metadata_overrides'):
+        for person in json.loads(row['data']).get('People', []):
+            image = person.get('LocalPoster', '')
+            if image and Path(image).is_file():
+                known.setdefault(person.get('Name',''), set()).add(image)
+    def actor(person):
+        result = {'Name': person['name'], 'Role': person.get('character'), 'Type':'Actor',
+                  'TmdbId': person.get('id'), 'ProfilePath': person.get('profile_path') or ''}
+        cached = known.get(person['name'], set())
+        if len(cached) == 1:
+            result['LocalPoster'] = next(iter(cached))
+        elif person.get('profile_path'):
+            try: result['LocalPoster'] = download_art(person['profile_path'], 'w185')
+            except ValueError: pass
+        return result
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        people = list(pool.map(actor, [p for p in credits.get('cast', []) if p.get('name')]))
+    people += [{'Name':p['name'], 'Type':'Director' if p.get('job')=='Director' else 'Writer',
+                'TmdbId':p.get('id'), 'ProfilePath':p.get('profile_path') or ''}
+               for p in credits.get('crew', []) if p.get('name') and p.get('job') in ('Director','Writer','Screenplay')]
+    return people
+
+def person_movies(db, name, identifier, role='Actor'):
+    result=[];wanted=normalized_title(name)
+    for item in query(db)['items']:
+        if item.get('Type')!='Movie' or item.get('MediaCategory')=='MusicVideo':continue
+        for person in item.get('People',[]):
+            if person.get('Type')!=role:continue
+            known=person.get('TmdbId')
+            match=str(known)==str(identifier) if known and identifier else normalized_title(person.get('Name',''))==wanted
+            if match:result.append(item);break
+    return sorted(result,key=lambda i:(-(i.get('ProductionYear') or 0),i.get('Name','')))
+
+def person_details(db, name, identifier='', portrait='', role='Actor'):
+    if role not in ('Actor','Director'):raise ValueError('Tipo de ficha no válido.')
+    directory=Path(os.environ.get('XDG_DATA_HOME',str(Path.home()/'.local/share')))/'projektor/people'
+    directory.mkdir(parents=True,exist_ok=True)
+    identifier=int(identifier) if str(identifier).isdigit() and int(identifier)>0 else None
+    requested = metadata_language()
+    profile={'Name':name,'LocalPoster':portrait,'Biography':'','BiographyLanguage':requested,'TmdbId':identifier}
+    warning='';cached=None
+    if not identifier:
+        matches=[]
+        for path in directory.glob('*.json'):
+            try:
+                data=json.loads(path.read_text())
+                if normalized_title(data.get('Name',''))==normalized_title(name):matches.append(data)
+            except (OSError,ValueError):continue
+        identifiers={p['TmdbId'] for p in matches}
+        if len(identifiers)==1:identifier=next(iter(identifiers))
+    if identifier:
+        try:cached=json.loads((directory/(str(identifier)+'-'+requested+'.json')).read_text())
+        except (OSError,ValueError):pass
+    try:
+        if cached and time.time()-cached.get('FetchedAt',0)<30*86400:
+            profile=cached
+        else:
+            if not identifier and role == 'Director':
+                # Usa los créditos de una película conocida para distinguir homónimos.
+                for movie in person_movies(db,name,None,role):
+                    movie_id=(movie.get('ProviderIds') or {}).get('Tmdb')
+                    if not movie_id or not str(movie_id).isdigit():continue
+                    credits=api('movie/'+str(movie_id)+'/credits')
+                    candidates={p['id'] for p in credits.get('crew',[]) if p.get('job')=='Director' and normalized_title(p.get('name',''))==normalized_title(name)}
+                    if len(candidates)==1:
+                        identifier=next(iter(candidates));break
+            if not identifier:
+                matches={p['id']:p for p in api('search/person',{'query':name,'include_adult':'false'}).get('results',[]) if normalized_title(p.get('name',''))==normalized_title(name)}
+                if len(matches)!=1:raise ValueError('No hay una identificación inequívoca para la biografía de esta persona.')
+                identifier=next(iter(matches))
+            data=api('person/'+str(identifier),language=requested);bio=data.get('biography') or '';language=requested
+            if not bio and requested != 'en-US':
+                try:bio=api('person/'+str(identifier),language='en-US').get('biography') or '';language='en'
+                except ValueError:pass
+            profile={'Name':data.get('name') or name,'Biography':bio,'BiographyLanguage':language,
+                     'Birthday':data.get('birthday') or '', 'Deathday':data.get('deathday') or '',
+                     'PlaceOfBirth':data.get('place_of_birth') or '', 'TmdbId':identifier,'LocalPoster':portrait,'FetchedAt':time.time()}
+            if not portrait and data.get('profile_path'):
+                try:profile['LocalPoster']=download_art(data['profile_path'],'w500')
+                except ValueError:pass
+            fd,temp=tempfile.mkstemp(dir=directory,prefix='.person-')
+            try:
+                with os.fdopen(fd,'w') as f:json.dump(profile,f,ensure_ascii=False)
+                os.replace(temp,directory/(str(identifier)+'-'+requested+'.json'))
+            finally:
+                if os.path.exists(temp):os.unlink(temp)
+    except (ValueError,OSError) as error:
+        warning=str(error) if isinstance(error,ValueError) else 'No se pudo obtener la biografía.'
+        if cached:profile=cached
+    return {'person':profile,'items':person_movies(db,name,identifier,role),'warning':warning}
+
+def media_row(db, media_id):
+    row = db.execute('SELECT * FROM media WHERE id=?', (media_id,)).fetchone()
+    if row is None: raise ValueError('El título ya no pertenece a la biblioteca. Actualizá el catálogo.')
+    if row['kind'] not in ('Movie','Series'): raise ValueError('Identificá la serie desde su ficha.')
+    return row
+
+def media_type(row):
+    return 'movie' if row['kind'] == 'Movie' else 'tv'
+
+def summary(result, kind):
+    date = result.get('release_date' if kind == 'movie' else 'first_air_date') or ''
+    return {
+        'id': result['id'],
+        'name': result.get('title' if kind == 'movie' else 'name') or 'Sin título',
+        'original': result.get('original_title' if kind == 'movie' else 'original_name') or '',
+        'year': date[:4], 'overview': result.get('overview') or '',
+        'poster': result.get('poster_path') or '',
+        'url': 'https://www.themoviedb.org/'+kind+'/'+str(result['id'])
+    }
+
+def metadata_command(db, mode, args):
+    if mode == 'metadata-person': return person_details(db,*args)
+    if mode == 'metadata-config':
+        return {'configured': bool(provider_config().get('token'))}
+    if mode == 'metadata-save-config': return save_provider_config()
+    if mode == 'metadata-test':
+        api('configuration')
+        return {'message': 'Conexión con TMDB verificada.'}
+    row = media_row(db, args[0])
+    kind = media_type(row)
+    if mode == 'metadata-search':
+        text = args[1].strip()
+        year = args[2].strip() if len(args)>2 else ''
+        if not text: raise ValueError('Escribí un título para buscar.')
+        params = {'query': text, 'include_adult':'false'}
+        if year:
+            if not re.fullmatch(r'\d{4}',year): raise ValueError('El año debe tener cuatro cifras, o quedar vacío.')
+            params['primary_release_year' if kind == 'movie' else 'first_air_date_year'] = year
+        results = api('search/'+kind, params).get('results', [])
+        return {'results': [summary(r,kind) for r in results[:20]]}
+    if mode == 'metadata-preview':
+        return {'path': download_art(args[1], 'w185')}
+    if mode == 'metadata-reset':
+        audit = audit_backup(db)
+        db.execute('DELETE FROM metadata_overrides WHERE path=?',(row['path'],)); db.commit()
+        audit_finish(audit, 'Restaurados los metadatos locales de '+row['name']+'.')
+        return {'message': 'Se restauraron los metadatos locales.', 'items':query(db)['items']}
+    if mode == 'metadata-apply':
+        identifier = int(args[1])
+        if identifier <= 0: raise ValueError('Identificador de TMDB inválido')
+        requested = metadata_language()
+        result = api(kind+'/'+str(identifier), {'append_to_response':'credits'}, language=requested)
+        if result.get('id') != identifier: raise ValueError('Respuesta de identificación inválida')
+        english_data = result if requested == 'en-US' else {}
+        if requested != 'en-US':
+            try: english_data = api(kind+'/'+str(identifier), language='en-US')
+            except ValueError: pass
+        english = english_data.get('title' if kind=='movie' else 'name') or ''
+        overview_language = requested if result.get('overview') else 'en-US'
+        # Conserva cada campo traducido; solo completa los vacíos con inglés.
+        for field in ('title','name','overview','tagline','poster_path','backdrop_path'):
+            if not result.get(field) and english_data.get(field): result[field] = english_data[field]
+        info = summary(result, kind)
+        patch = {'Genres': [g['name'] for g in result.get('genres', []) if g.get('name')], 'Name': info['name'], 'EnglishTitle':english, 'OriginalTitle': info['original'], 'Overview': info['overview'],
+                 'ProductionYear': int(info['year']) if info['year'].isdigit() else None,
+                 'CommunityRating': result.get('vote_average'),
+                 'MetadataLanguage':requested, 'OverviewLanguage':overview_language, 'MetadataProvider':'TMDB', 'MetadataUrl':info['url'], 'MetadataId':str(identifier)}
+        previous = db.execute('SELECT data FROM metadata_overrides WHERE path=?', (row['path'],)).fetchone()
+        previous_data = json.loads(previous['data']) if previous else json.loads(row['data'])
+        if previous_data.get('AddedAt'): patch['AddedAt'] = previous_data['AddedAt']
+        patch['Taglines'] = [result['tagline']] if result.get('tagline') else []
+        patch['Studios'] = [{'Name': s['name']} for s in result.get('production_companies', []) if s.get('name')]
+        patch['People'] = credit_people(db, result.get('credits', {}))
+        patch['ProviderIds'] = {'Tmdb': str(identifier)}
+        if result.get('imdb_id'): patch['ProviderIds']['Imdb'] = result['imdb_id']
+        # Nunca se sustituye una imagen local por vacío si el proveedor no tiene arte.
+        for field, remote, size in [('LocalPoster', result.get('poster_path'), 'w500'), ('LocalBackdrop',result.get('backdrop_path'),'w1280')]:
+            if remote: patch[field] = download_art(remote,size)
+        audit = audit_backup(db)
+        with db:
+            if len(args)>2 and args[2]=='automatic' and db.execute('SELECT 1 FROM metadata_overrides WHERE path=?',(row['path'],)).fetchone():
+                return {'message':'Identificación existente conservada.'}
+            media_row(db,args[0])
+            db.execute('INSERT INTO metadata_overrides(path,provider,provider_id,data,updated) VALUES(?,?,?,?,?) ON CONFLICT(path) DO UPDATE SET provider=excluded.provider,provider_id=excluded.provider_id,data=excluded.data,updated=excluded.updated',
+                       (row['path'],'TMDB',str(identifier),json.dumps(patch,ensure_ascii=False),int(time.time())))
+        audit_finish(audit, ('Identificación automática: ' if len(args)>2 and args[2]=='automatic' else 'Identificación manual: ')+row['name']+' → '+info['name']+' ('+info['year']+'), TMDB '+str(identifier)+'.')
+        return {'message': 'Identificación y carátulas guardadas.', 'items':query(db)['items']}
+    raise ValueError('Operación de metadatos desconocida')

@@ -1,0 +1,13 @@
+/target/
+__pycache__/
+*.pyc
+.env
+.env.*
+*.sqlite
+*.sqlite-*
+/settings.json
+/metadata.json
+/opensubtitles.json
+/cast-session.json
+/cast-progress.json
+*.log

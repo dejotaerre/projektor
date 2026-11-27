@@ -1,2 +1,131 @@
-# projektor
-Reproductor multimedia para Linux con Rust, GTK4 y libmpv. Biblioteca local SQLite y metadatos opcionales de TMDB. En desarrollo.
+# Projektor · Dejotaerre
+
+**Your local media library, a native Linux player, and Google Cast — without a Jellyfin server.**
+
+Rust · GTK4 / libadwaita · libmpv · SQLite
+
+[Español](docs/README.es.md) · [Português (Brasil)](docs/README.pt-BR.md) · [API setup guide](docs/API_KEYS.md) · [License notices](THIRD_PARTY.md)
+
+> **Early preview — source release.** Developed and tested on CachyOS with GNOME. Other distributions and Cast receivers need testing. No prebuilt packages are provided yet.
+
+![Projektor home: featured movie and local library](docs/images/home.png)
+
+## Before you start: optional online services
+
+**No API keys are required to play your local files.** For the complete online experience, configure your own credentials:
+
+| Service | Enables | Without a key |
+| --- | --- | --- |
+| TMDB | Online identification, artwork, descriptions and people biographies | Playback and local/NFO metadata still work |
+| OpenSubtitles.com | Automatic subtitle downloads when an exact match is available | Existing external and embedded subtitles still work |
+
+Projektor includes **no shared API keys**. You do not need to program: follow the illustrated, plain-language instructions below, paste the key into Settings, then click **Save key** and **Test connection**.
+
+**[Set up TMDB and OpenSubtitles step by step →](docs/API_KEYS.md)**
+
+The services have their own terms, quotas and availability. Creating a key does not guarantee that every title has artwork or matching subtitles. The automatic subtitle downloader currently searches **Spanish only**, regardless of interface language. The integration uses **OpenSubtitles.com**, not the legacy OpenSubtitles.org API.
+
+## What you can do
+
+- Browse movies, series, music videos, music, favorites and existing collections.
+- Scan local folders and mounted NAS shares into your own SQLite catalog. While the window is running, periodically detect newly copied files after they stabilize.
+- Identify new movies and series with TMDB; correct an incorrect identification manually.
+- Use Spanish, English or Brazilian Portuguese UI. Metadata downloads prioritize the chosen UI language and fill missing fields from English. Previously imported metadata is preserved.
+- Choose **English titles**, metadata-language titles or original titles independently of the UI language.
+- Resume playback, see progress in Continue watching, mark titles watched/unwatched and hide entries without deleting media.
+- Customize subtitle font, size, border, shadow and position; preview changes and save title-specific preferences. Remember audio/subtitle track choices per title.
+- Open actor/director profiles and browse their movies in your library; filter by genre.
+- Cast to a compatible Google Cast receiver. A per-user background service keeps playback running after the window closes and lets you reconnect to control it.
+- With autoplay enabled: continue existing ordered collections, follow episode order across seasons, or choose a movie recommendation from your library.
+
+![Movie details, track selectors and cast](docs/images/movie.png)
+
+## Build and install
+
+Requirements: **Rust 1.92+**, Cargo, GTK4 **4.12+**, libadwaita **1.6+**, libmpv development files, EGL/OpenGL, libclang, pkg-config, a C toolchain, Python 3, FFmpeg/ffprobe and PyChromecast. No web browser is embedded in the player.
+
+On Arch Linux / CachyOS:
+
+```sh
+sudo pacman -S --needed base-devel rust gtk4 libadwaita mpv clang pkgconf python python-pychromecast ffmpeg git
+
+git clone https://github.com/dejotaerre/projektor.git
+cd projektor
+cargo build --locked --release
+python3 scripts/install.py
+```
+
+Launch **Projektor** from the desktop menu, or run `~/.local/bin/projektor`. The installer installs only for your user and does not need sudo. Other distributions must provide compatible library versions; package names differ.
+
+To run without installing:
+
+```sh
+cargo run --locked --release
+```
+
+## First run
+
+1. Open **Settings → Libraries**.
+2. Add your media folders. Mount NAS shares first: Projektor does not configure SMB/NFS credentials or mount remote disks.
+3. Choose the appropriate category and scan the library.
+4. Optionally configure TMDB and OpenSubtitles using the [setup guide](docs/API_KEYS.md).
+5. Open a title to play it, or use its Cast icon to select a receiver on the same network.
+
+The public app starts with an empty catalog. Screenshots show a development library; movies, artwork databases, user history, API keys and collections are **not bundled**. Existing collection membership can be displayed, but this preview does not include a Jellyfin migration wizard or automatic saga construction for a fresh catalog.
+
+![Settings with language and accent choices](docs/images/settings.png)
+
+## Playback controls
+
+| Action | Control |
+| --- | --- |
+| Pause / resume | Space or single click on video |
+| Full screen | F / F11 or double click on video |
+| Seek | Left / Right: 10 seconds; Shift + Left / Right: 30 seconds |
+| Volume | Up / Down |
+| Mute | M |
+| Cycle audio / subtitles | A / S |
+| Back to library | Escape |
+
+Controls disappear after inactivity; the OSD shows playback changes. The language setting applies to open windows when you save, without restarting playback.
+
+## Casting and background playback
+
+The PC serves a temporary HTTP media URL on the local network (TCP **8765**). The Chromecast fetches video from the PC; this is not desktop mirroring and does not use Jellyfin. Compatible files are served directly; other supported files are converted by FFmpeg for the receiver. Text subtitles are converted to WebVTT; image subtitles and ASS styling are not supported by this Cast path.
+
+Closing the window keeps the Cast service alive. Reopen Projektor and use the Cast control to reconnect. **The PC must stay awake and the media share must remain accessible. Logging out or shutting down can stop playback.** Discovery uses the local network; guest Wi-Fi, client isolation or firewalls may prevent it. Not every TV box is a Google Cast receiver.
+
+Casting may require temporary disk space. Session cleanup uses locks to protect active streams and removes abandoned session files when the service starts again. Media originals are not copied wholesale into the library. Subtitle downloads may create a matching sidecar file beside a video when the folder is writable; existing subtitles are preserved.
+
+## Data and privacy
+
+Configuration: `$XDG_CONFIG_HOME/projektor` (default `~/.config/projektor`).
+Catalog, artwork and person caches: `$XDG_DATA_HOME/projektor` (default `~/.local/share/projektor`).
+Logs, local backups and Cast state: `$XDG_STATE_HOME/projektor` (default `~/.local/state/projektor`).
+Temporary Cast files: `$XDG_CACHE_HOME/projektor/cast`.
+
+Credentials are stored locally in restricted-permission configuration files, **not encrypted in a secret vault**. Never attach those files, your SQLite database, or unreviewed logs to an issue. Online lookups send search information to the selected provider. Local playback does not need those online services.
+
+## Limitations and contributing
+
+This is an early preview, not a universal TV-box client or an Internet streaming server. Automatic identification deliberately leaves ambiguous matches for manual review. Existing metadata is not automatically translated when switching UI language. Library watching currently runs with the desktop application, not as a separate always-on scanner.
+
+Before reporting a problem, include your distribution, desktop, app commit and a short reproduction. Remove private paths, keys and media URLs from logs. Do not upload movies or subtitle collections.
+
+```sh
+cargo fmt --check
+cargo test --locked
+cargo clippy --locked -- -D warnings
+python3 -m unittest discover -s tests
+```
+
+## License and credits
+
+Projektor's original source code is [MIT licensed](LICENSE). Dependencies and third-party artwork retain their own licenses. **MIT does not relicense libmpv, FFmpeg, metadata or movie artwork.** In particular, mpv/FFmpeg build options affect obligations for redistributed executables; see [third-party notices](THIRD_PARTY.md). This publication ships source, not a binary bundle.
+
+![TMDB](resources/tmdb-logo.svg)
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
+Metadata and illustrative movie artwork: [The Movie Database](https://www.themoviedb.org/). Optional subtitles: [OpenSubtitles.com](https://www.opensubtitles.com/).
+
+Projektor does not supply movies or grant rights to media. Use media you are entitled to access and comply with each provider's terms.

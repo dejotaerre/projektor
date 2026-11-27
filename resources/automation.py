@@ -1,0 +1,158 @@
+# Detección periódica para recursos NAS: los eventos locales no siempre llegan desde Samba.
+import fcntl
+import subprocess
+import unicodedata
+import struct
+
+def subtitle_config():
+    path = Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'projektor/opensubtitles.json'
+    try: return json.loads(path.read_text())
+    except FileNotFoundError: return {}
+
+def subtitle_api(endpoint, params=None, body=None):
+    key = subtitle_config().get('key','')
+    if not key: raise ValueError('Falta configurar la clave de OpenSubtitles.')
+    url = 'https://api.opensubtitles.com/api/v1/'+endpoint
+    if params: url += '?'+urllib.parse.urlencode(sorted(params.items()))
+    headers = {'Api-Key':key,'User-Agent':'Projektor v0.1','Accept':'application/json'}
+    data = None
+    if body is not None: data=json.dumps(body).encode();headers['Content-Type']='application/json'
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url,data=data,headers=headers),timeout=20) as response:
+            return json.loads(response.read(4_000_000))
+    except urllib.error.HTTPError as error:
+        messages={401:'Clave de OpenSubtitles no válida.',403:'OpenSubtitles rechazó la clave.',406:'Se agotó el cupo de subtítulos.',429:'OpenSubtitles pidió esperar antes de continuar.'}
+        raise ValueError(messages.get(error.code,'OpenSubtitles no está disponible.')) from None
+    except (OSError,ValueError): raise ValueError('No se pudo conectar con OpenSubtitles.') from None
+
+def subtitle_command(mode):
+    if mode=='subtitles-config': return {'configured':bool(subtitle_config().get('key'))}
+    if mode=='subtitles-save':
+        key=json.load(sys.stdin).get('key','').strip()
+        if not key: key=subtitle_config().get('key','')
+        if not key or len(key)>4096 or not re.fullmatch(r'[A-Za-z0-9_.-]+',key):raise ValueError('Ingresá una clave API válida.')
+        path=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'projektor/opensubtitles.json';path.parent.mkdir(parents=True,exist_ok=True)
+        if path.exists():
+            backup=audit_backup()
+            shutil.copy2(path,backup[2]/'opensubtitles.json');os.chmod(backup[2]/'opensubtitles.json',0o600)
+            audit_finish(backup,'Actualizada configuración local de OpenSubtitles; contenido privado.')
+        fd,temp=tempfile.mkstemp(dir=path.parent,prefix='.opensubtitles-')
+        try:
+            os.fchmod(fd,0o600)
+            with os.fdopen(fd,'w') as f:json.dump({'key':key},f)
+            os.replace(temp,path)
+        finally:
+            if os.path.exists(temp):os.unlink(temp)
+        db=connect()
+        with db:db.execute("UPDATE auto_pending SET next_attempt=0 WHERE status!='Completado'")
+        db.close()
+        return {'message':'Clave de OpenSubtitles guardada en este equipo.'}
+    if mode=='subtitles-test':
+        subtitle_api('subtitles',{'imdb_id':'88763','languages':'es'})
+        return {'message':'Conexión con OpenSubtitles verificada.'}
+    raise ValueError('Operación desconocida')
+
+def normalized_title(text):
+    text=unicodedata.normalize('NFKD',text.casefold())
+    return ''.join(c for c in text if c.isalnum() and not unicodedata.combining(c))
+
+def automatic_metadata(db,row):
+    if row['kind']=='Episode':row=db.execute('SELECT * FROM media WHERE id=?',(row['parent_id'],)).fetchone()
+    if row is None or row['kind'] not in ('Movie','Series'):return 'No corresponde'
+    if db.execute('SELECT 1 FROM metadata_overrides WHERE path=?',(row['path'],)).fetchone():return 'Metadatos conservados'
+    item=json.loads(row['data']);year=str(item.get('ProductionYear') or '')
+    if item.get('Overview') and item.get('LocalPoster'):return 'Metadatos locales conservados'
+    title=item['Name'];title=re.sub(r'\s*'+re.escape(year)+r'\s*$','',title).strip() if year else title
+    editionless=re.sub(r"(?i)\b(?:extended(?:\s+and\s+unrated)?|unrated|unrated|remastered|director['’]?s\s+cut|theatrical\s+cut)\b",' ',title)
+    title=' '.join(editionless.split()).strip(' -') or title
+    kind='movie' if row['kind']=='Movie' else 'tv';params={'query':title,'include_adult':'false'}
+    if year:params['primary_release_year' if kind=='movie' else 'first_air_date_year']=year
+    candidates=api('search/'+kind,params).get('results',[])
+    matches={i['id']:i for i in candidates if normalized_title(title) in [normalized_title(i.get(k,'')) for k in ('title','original_title','name','original_name')] and (not year or (i.get('release_date') or i.get('first_air_date') or '')[:4]==year)}
+    if not matches and metadata_language() != 'en-US':
+        candidates=api('search/'+kind,params,language='en-US').get('results',[])
+        matches={i['id']:i for i in candidates if normalized_title(title) in [normalized_title(i.get(k,'')) for k in ('title','original_title','name','original_name')] and (not year or (i.get('release_date') or i.get('first_air_date') or '')[:4]==year)}
+    if len(matches)!=1:return 'Revisar identificación: coincidencia incierta'
+    metadata_command(db,'metadata-apply',[row['id'],str(next(iter(matches))),'automatic'])
+    return 'Metadatos y carátulas descargados'
+
+def automatic_subtitle(path):
+    result=subprocess.run(['ffprobe','-v','error','-show_streams','-of','json',str(path)],capture_output=True,timeout=30,check=True)
+    streams=json.loads(result.stdout).get('streams',[])
+    for stream in streams:
+        language=(stream.get('tags',{}).get('language') or '').lower()
+        if stream.get('codec_type')=='subtitle' and language in ('spa','es','esp'):return 'Subtítulos españoles integrados'
+    for candidate in path.parent.iterdir():
+        if candidate.suffix.lower() not in ('.srt','.ass','.ssa','.vtt') or not candidate.is_file() or not candidate.stat().st_size:continue
+        if candidate.stem.casefold()==path.stem.casefold():return 'Subtítulo externo conservado'
+        if candidate.stem.casefold().startswith(path.stem.casefold()+'.') and re.search(r'(?i)(?:\.|\b)(?:es|spa|esp|spanish|latino)(?:\.|\b)',candidate.name[len(path.stem):]):return 'Subtítulos españoles externos'
+    audios=[s for s in streams if s.get('codec_type')=='audio']
+    if audios and all((s.get('tags',{}).get('language') or '').lower() in ('spa','es','esp') for s in audios):return 'Audio en español'
+    size=path.stat().st_size
+    if size<131072:return 'Archivo demasiado pequeño para buscar por huella'
+    total=size
+    with path.open('rb') as f:
+        for offset in (0,size-65536):
+            f.seek(offset);total+=sum(v[0] for v in struct.iter_unpack('<Q',f.read(65536)))
+    fingerprint=f'{total & 0xffffffffffffffff:016x}'
+    results=subtitle_api('subtitles',{'languages':'es','moviehash':fingerprint}).get('data',[])
+    matches=[i['attributes'] for i in results if i.get('attributes',{}).get('moviehash_match') and i['attributes'].get('language')=='es' and i['attributes'].get('files') and not i['attributes'].get('ai_translated') and not i['attributes'].get('machine_translated')]
+    if not matches:return 'No hay subtítulo español con coincidencia exacta'
+    matches.sort(key=lambda i:('latino' not in i.get('release','').lower(),-int(i.get('download_count') or 0)))
+    download=subtitle_api('download',body={'file_id':matches[0]['files'][0]['file_id'],'sub_format':'srt'})
+    url=urllib.parse.urlparse(download['link'])
+    if url.scheme!='https' or not (url.hostname=='opensubtitles.com' or (url.hostname or '').endswith('.opensubtitles.com')):raise ValueError('Enlace de subtítulos inválido')
+    with urllib.request.urlopen(download['link'],timeout=30) as response:data=response.read(5_000_001)
+    if len(data)>5_000_000 or b'-->' not in data:raise ValueError('Subtítulo descargado inválido')
+    text=data.decode('utf-8-sig') if data.startswith(b'\xef\xbb\xbf') else None
+    if text is None:
+        try:text=data.decode('utf-8')
+        except UnicodeDecodeError:text=data.decode('cp1252')
+    target=path.with_name(path.stem+'.spa.projektor.srt')
+    fd,temp=tempfile.mkstemp(dir=path.parent,prefix='.projektor-sub-',suffix='.tmp')
+    try:
+        with os.fdopen(fd,'w',encoding='utf-8') as f:f.write(text);f.flush();os.fsync(f.fileno())
+        # Publicación exclusiva: nunca se reemplaza un subtítulo del usuario.
+        os.link(temp,target)
+    except FileExistsError:return 'Subtítulo existente conservado'
+    finally:os.unlink(temp)
+    return 'Subtítulo español descargado'
+
+def auto_tick(db, now=None, settle=60):
+    now=time.time() if now is None else now
+    known={r[0] for r in db.execute('SELECT path FROM media')};roots=folders(db);pending={r['path']:r for r in db.execute('SELECT * FROM auto_pending')};ready=[]
+    for folder in roots:
+        if folder['category']=='music' or not Path(folder['path']).is_dir():continue
+        root=Path(folder['path'])
+        for directory,dirs,files in os.walk(root):
+            dirs[:]=[d for d in dirs if not d.startswith('.') and d.lower() not in SKIP and not d.endswith('.trickplay') and not Path(directory,d).is_symlink() and not any(str(Path(directory,d))==f['path'] for f in roots if f['id']!=folder['id'])]
+            for name in files:
+                path=Path(directory)/name
+                if path.suffix.lower() not in VIDEO or path.is_symlink() or path.stem.lower() in ('sample','trailer'):continue
+                key=str(path);old=pending.get(key)
+                if key in known and old is None:continue
+                stat=path.stat()
+                if old is None or old['size']!=stat.st_size or old['mtime']!=stat.st_mtime:
+                    db.execute('INSERT INTO auto_pending VALUES(?,?,?,?,?,?,?) ON CONFLICT(path) DO UPDATE SET size=excluded.size,mtime=excluded.mtime,stable_since=excluded.stable_since,next_attempt=0,status=excluded.status',(key,stat.st_size,stat.st_mtime,now,0,'Esperando a que termine la copia',folder['id']));continue
+                if old['status']=='Completado' or old['next_attempt']>now:continue
+                if stat.st_size and now-old['stable_since']>=settle and now-stat.st_mtime>=settle:ready.append((key,folder))
+    db.commit();changed=False
+    for key,folder in ready[:5]:
+        try:
+            check=subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','json',key],capture_output=True,timeout=25,check=True)
+            if not number(json.loads(check.stdout).get('format',{}).get('duration')):raise ValueError('El archivo todavía no tiene una duración válida')
+            if key not in known:
+                scan(db,only_paths={key},only_folders={folder['id']});changed=True
+            row=db.execute('SELECT * FROM media WHERE path=?',(key,)).fetchone()
+            if row is None:raise ValueError('No se pudo incorporar el archivo')
+            if folder['category']=='musicvideos':status='Completado'
+            else:
+                meta=automatic_metadata(db,row);changed=True
+                sub=automatic_subtitle(Path(key))
+                status='Completado' if not meta.startswith('Revisar') else meta
+                db.execute('UPDATE folders SET status=? WHERE id=?',(meta+' · '+sub,folder['id']))
+            db.execute('UPDATE auto_pending SET status=?,next_attempt=? WHERE path=?',(status,now+86400,key));db.commit()
+        except (OSError,ValueError,subprocess.SubprocessError) as error:
+            message=str(error) if isinstance(error,ValueError) else 'Archivo incompleto, no disponible o error de lectura'
+            db.execute('UPDATE auto_pending SET status=?,next_attempt=? WHERE path=?',(message,now+300,key));db.execute('UPDATE folders SET status=? WHERE id=?',(message,folder['id']));db.commit()
+    return {'changed':changed,'pending':db.execute("SELECT count(*) FROM auto_pending WHERE status!='Completado'").fetchone()[0]}
