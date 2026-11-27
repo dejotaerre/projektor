@@ -84,6 +84,8 @@ A biblioteca começa vazia. Filmes, capas, credenciais e histórico não são in
 
 Espaço/clique simples: pausar; F/F11/clique duplo: tela cheia; esquerda/direita: ±10 s; com Shift: ±30 s; cima/baixo: volume; M: silenciar; A/S: áudio/legendas; Escape: voltar.
 
+Durante o filme, mova o mouse para mostrar os controles: o **ícone de transmissão fica no topo, ao lado da engrenagem**. Ele abre a seleção de dispositivo com a posição atual e as faixas compatíveis selecionadas. O PC pausa quando a TV confirma a reprodução; cancelar o diálogo não pausa o filme. Se houver uma transmissão ativa, seus controles serão abertos.
+
 O serviço de transmissão continua quando a janela é fechada. Abra novamente para controlar a sessão. A reprodução automática segue coleções ordenadas, episódios ou recomendações da sua biblioteca. O PC deve continuar ligado e o NAS acessível. Encerrar a sessão ou desligar o PC pode interromper a reprodução. A transmissão usa HTTP temporário na rede local, porta 8765; nem todo TV box suporta Google Cast.
 
 ## Dados e licença

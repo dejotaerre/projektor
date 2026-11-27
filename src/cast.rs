@@ -112,6 +112,41 @@ pub fn show(
     progress: Rc<RefCell<Progress>>,
     changed: Rc<dyn Fn()>,
 ) {
+    show_dialog(parent, item, progress, changed, None);
+}
+
+pub fn show_player(
+    parent: &impl IsA<gtk::Widget>,
+    item: &Item,
+    progress: Rc<RefCell<Progress>>,
+    player: Rc<crate::mpv::Player>,
+) {
+    show_dialog(parent, item, progress, Rc::new(|| {}), Some(player));
+}
+
+fn selected_index(tracks: &[Value], kind: &str, selection: &(i64, String)) -> Option<i64> {
+    tracks
+        .iter()
+        .find(|track| {
+            track["kind"] == kind
+                && if selection.1.is_empty() {
+                    selection.0 >= 0
+                        && track.get("external").is_none()
+                        && track["index"].as_i64() == Some(selection.0)
+                } else {
+                    track["external"].as_str() == Some(selection.1.as_str())
+                }
+        })
+        .and_then(|track| track["index"].as_i64())
+}
+
+fn show_dialog(
+    parent: &impl IsA<gtk::Widget>,
+    item: &Item,
+    progress: Rc<RefCell<Progress>>,
+    changed: Rc<dyn Fn()>,
+    player: Option<Rc<crate::mpv::Player>>,
+) {
     let active = session();
     let active_item = serde_json::from_value::<Item>(active["item"].clone()).ok();
     let item = if active["active"] == true {
@@ -123,6 +158,10 @@ pub fn show(
         return;
     };
     let reattach = active["active"] == true;
+    let player = player.filter(|_| !reattach);
+    let selected_audio = player.as_ref().map(|p| p.cast_track("audio"));
+    let selected_subtitle = player.as_ref().map(|p| p.cast_track("sub"));
+
     let dialog = adw::Dialog::builder()
         .title(crate::i18n::text("Transmitir a un dispositivo"))
         .content_width(420)
@@ -169,10 +208,13 @@ pub fn show(
     setup.append(&subtitles);
     let resume =
         gtk::CheckButton::with_label(&crate::i18n::text("Continuar desde el punto guardado"));
-    let point = progress.borrow().resume_at(&path, 0.0).unwrap_or(0.0);
-    resume.set_sensitive(point >= 5.0);
-    resume.set_active(point >= 5.0);
-    if point >= 5.0 {
+    let point = player
+        .as_ref()
+        .map(|p| p.state().position)
+        .unwrap_or_else(|| progress.borrow().resume_at(&path, 0.0).unwrap_or(0.0));
+    resume.set_sensitive(point > 0.0);
+    resume.set_active(point > 0.0);
+    if point > 0.0 {
         resume.set_label(Some(&crate::i18n::text(&format!(
             "Continuar desde {}",
             time_label(point)
@@ -286,6 +328,8 @@ pub fn show(
             #[weak]
             device,
             #[weak]
+            options,
+            #[weak]
             host,
             #[strong]
             device_hosts,
@@ -300,8 +344,18 @@ pub fn show(
                     Ok(value) => {
                         let tracks = value["tracks"].as_array().cloned().unwrap_or_default();
                         let mut sounds = Vec::new();
+                        if selected_audio.is_some() {
+                            sounds.push("Sin audio".to_string());
+                            audio_ids.borrow_mut().push(-1);
+                        }
                         let mut subs = vec!["Sin subtítulos".to_string()];
                         let mut preferred = 0;
+                        let chosen_audio = selected_audio
+                            .as_ref()
+                            .and_then(|selection| selected_index(&tracks, "audio", selection));
+                        let chosen_subtitle = selected_subtitle
+                            .as_ref()
+                            .and_then(|selection| selected_index(&tracks, "subtitle", selection));
                         for track in tracks {
                             let id = track["index"].as_i64().unwrap_or(-1);
                             let label = track["label"].as_str().unwrap_or("Sin nombre").to_string();
@@ -323,10 +377,21 @@ pub fn show(
                         audio.set_model(Some(&crate::i18n::strings(
                             &sounds.iter().map(String::as_str).collect::<Vec<_>>(),
                         )));
-                        audio.set_selected(preferred);
+                        audio.set_selected(if selected_audio.is_some() {
+                            chosen_audio
+                                .and_then(|id| audio_ids.borrow().iter().position(|v| *v == id))
+                                .unwrap_or(0) as u32
+                        } else {
+                            preferred
+                        });
                         subtitles.set_model(Some(&crate::i18n::strings(
                             &subs.iter().map(String::as_str).collect::<Vec<_>>(),
                         )));
+                        subtitles.set_selected(
+                            chosen_subtitle
+                                .and_then(|id| subtitle_ids.borrow().iter().position(|v| *v == id))
+                                .unwrap_or(0) as u32,
+                        );
                         let devices = value["devices"].as_array().cloned().unwrap_or_default();
                         let names: Vec<_> =
                             devices.iter().filter_map(|d| d["name"].as_str()).collect();
@@ -340,6 +405,14 @@ pub fn show(
                             host.set_text(&crate::i18n::text(address));
                         }
                         status.set_text(&crate::i18n::text(if names.is_empty() { "No se encontraron dispositivos. Comprobá que el TV esté encendido y en la misma red." } else { "Elegí dónde reproducir." } ));
+                        if selected_subtitle
+                            .as_ref()
+                            .is_some_and(|selection| selection.0 >= 0 || !selection.1.is_empty())
+                            && chosen_subtitle.is_none()
+                        {
+                            status.set_text(&crate::i18n::text("La pista de subtítulos actual no es compatible con la transmisión. Elegí otra pista de texto."));
+                            options.set_expanded(true);
+                        }
                         start.set_sensitive(!names.is_empty());
                     }
                 }
@@ -354,7 +427,7 @@ pub fn show(
     start.connect_clicked(glib::clone!(
         #[weak] device, #[weak] setup, #[weak] host, #[weak] audio, #[weak] subtitles, #[weak] resume,
         #[weak] start, #[weak] status, #[weak] clock, #[weak] controls, #[weak] volume, #[weak] pause, #[weak] autoplay, #[weak] title, #[weak] next,
-        #[strong] path, #[strong] item, #[strong] progress, #[strong] changed,
+        #[strong] path, #[strong] item, #[strong] progress, #[strong] changed, #[strong] player,
         #[strong] audio_ids, #[strong] subtitle_ids, #[strong] pipe, #[strong] position, #[strong] paused, #[strong] updating_volume,
         move |_| {
             let device_name = device.selected_item().and_downcast::<gtk::StringObject>().map(|s| s.string().to_string()).unwrap_or_else(|| "TV".into());
@@ -364,7 +437,7 @@ pub fn show(
             let mut child = match child { Ok(child) => child, Err(error) => { status.set_text(&crate::i18n::text(&error.to_string() )); return; } };
             *pipe.borrow_mut() = child.stdin.take();
             send(&pipe, json!({"attach":reattach,"autoplay":autoplay.is_active(),"device_name":device_name,"host":host.text().as_str(),"path":path,"title":item.name,
-                "start":if resume.is_active() {point} else {0.0},
+                "start":if resume.is_active() {player.as_ref().map(|p| p.state().position).unwrap_or(point)} else {0.0},
                 "audio":audio_ids.borrow().get(audio.selected() as usize).copied().unwrap_or(-1),
                 "subtitle":subtitle_ids.borrow().get(subtitles.selected() as usize).copied().unwrap_or(-1)}));
             device.set_sensitive(false);setup.set_sensitive(false);start.set_sensitive(false);start.set_visible(false);clock.set_visible(true);controls.set_visible(true);volume.set_visible(true);status.set_text(&crate::i18n::text("Conectando con el TV…" ));
@@ -379,10 +452,12 @@ pub fn show(
             });
             let last_flush = Rc::new(Cell::new(std::time::Instant::now()));
             let failed = Rc::new(Cell::new(false));
+            let handed_off = Rc::new(Cell::new(false));
             glib::timeout_add_local(Duration::from_millis(150), glib::clone!(
                 #[strong] device, #[strong] setup, #[strong] start, #[strong] status, #[strong] clock, #[strong] controls, #[strong] volume, #[strong] pause,
                 #[strong] pipe, #[strong] progress, #[strong] changed,
                 #[strong] position, #[strong] paused, #[strong] updating_volume, #[strong] last_flush, #[strong] failed, #[strong] title, #[strong] next,
+                #[strong] player, #[strong] handed_off, #[strong] path,
                 move || {
                     loop {
                         match rx.try_recv() {
@@ -390,6 +465,14 @@ pub fn show(
                                 "message" => { next.set_sensitive(value["up_next"].as_array().is_some_and(|items| !items.is_empty())); status.set_text(&crate::i18n::text("Preparando reproducción…" )); controls.set_sensitive(true); }
                                 "error" => { failed.set(true); status.set_text(&crate::i18n::text(value["message"].as_str().unwrap_or("Error de transmisión") )); },
                                 "status" => {
+                                    if !handed_off.get() && (value["state"] == "PLAYING" || value["state"] == "PAUSED") {
+                                        if let Some(player) = &player
+                                            && player.state().path == path
+                                        {
+                                            player.command(&["set", "pause", "yes"]);
+                                        }
+                                        handed_off.set(true);
+                                    }
                                     next.set_sensitive(value["up_next"].as_array().is_some_and(|items| !items.is_empty()));
                                     title.set_text(&crate::i18n::text(value["title"].as_str().unwrap_or("") ));
                                     let current = value["position"].as_f64().unwrap_or(0.0);
@@ -600,6 +683,39 @@ pub fn show(
                     glib::ControlFlow::Continue
                 }
             ),
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn cast_selection_uses_stream_index_or_external_path() {
+        let tracks = vec![
+            json!({"kind":"audio","index":2}),
+            json!({"kind":"subtitle","index":4}),
+            json!({"kind":"subtitle","index":7,"external":"/media/movie.es.srt"}),
+        ];
+        assert_eq!(
+            selected_index(&tracks, "audio", &(2, String::new())),
+            Some(2)
+        );
+        assert_eq!(
+            selected_index(&tracks, "subtitle", &(4, String::new())),
+            Some(4)
+        );
+        assert_eq!(
+            selected_index(&tracks, "subtitle", &(1, "/media/movie.es.srt".into())),
+            Some(7)
+        );
+        assert_eq!(
+            selected_index(&tracks, "subtitle", &(-1, String::new())),
+            None
+        );
+        assert_eq!(
+            selected_index(&tracks, "subtitle", &(5, String::new())),
+            None
         );
     }
 }

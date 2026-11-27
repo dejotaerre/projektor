@@ -86,6 +86,8 @@ El catálogo comienza vacío. No se incluyen películas, carátulas, claves ni h
 
 Espacio/clic simple: pausa; F/F11/doble clic: pantalla completa; flechas izquierda/derecha: ±10 s; con Shift: ±30 s; arriba/abajo: volumen; M: silencio; A/S: cambiar audio/subtítulos; Escape: volver.
 
+Durante la película, mové el mouse para mostrar los controles: el **icono de transmisión está arriba, junto al engranaje**. Abre la selección de dispositivo con la posición actual y las pistas compatibles preseleccionadas. La PC pausa cuando el TV confirma la reproducción; cancelar el diálogo no pausa la película. Si ya hay una transmisión activa, abre sus controles.
+
 El servidor de transmisión continúa al cerrar la ventana. Al abrirla de nuevo podés controlar la sesión. Con reproducción automática, continúa colecciones ordenadas, episodios o una película recomendada de tu biblioteca. La PC debe permanecer encendida y el NAS accesible; cerrar sesión o apagarla puede cortar la reproducción. Usa HTTP temporal en la red local, puerto 8765. No todos los TV box admiten Google Cast.
 
 ## Datos, límites y licencia

@@ -355,6 +355,27 @@ impl Player {
         self.command(&["loadfile", path, "replace", "-1", &start]);
         self.command(&["set", "pause", "no"]);
     }
+    pub fn cast_track(&self, kind: &str) -> (i64, String) {
+        let property = if kind == "audio" { "aid" } else { "sid" };
+        let selected = get(&self.core, property);
+        let count = get(&self.core, "track-list/count")
+            .parse::<usize>()
+            .unwrap_or(0);
+        for i in 0..count {
+            let prefix = format!("track-list/{i}");
+            if get(&self.core, &format!("{prefix}/type")) == kind
+                && get(&self.core, &format!("{prefix}/id")) == selected
+            {
+                return (
+                    get(&self.core, &format!("{prefix}/ff-index"))
+                        .parse()
+                        .unwrap_or(-1),
+                    get(&self.core, &format!("{prefix}/external-filename")),
+                );
+            }
+        }
+        (-1, String::new())
+    }
     pub fn state(&self) -> State {
         self.state.lock().unwrap().clone()
     }

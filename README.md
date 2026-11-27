@@ -115,6 +115,8 @@ The public app starts with an empty catalog. Screenshots show a development libr
 | Cycle audio / subtitles | A / S |
 | Back to library | Escape |
 
+During playback, move the pointer to reveal the controls and use the **Cast icon at the top, beside Settings**. It opens the device picker with the current position and compatible audio/subtitle tracks selected. Local playback pauses once the receiver confirms playback; cancelling the picker leaves local playback running. An existing Cast session opens its controls instead.
+
 Controls disappear after inactivity; the OSD shows playback changes. The language setting applies to open windows when you save, without restarting playback.
 
 ## Casting and background playback

@@ -263,6 +263,41 @@ fn build(app: &adw::Application) {
     let player_settings = gtk::Button::from_icon_name("emblem-system-symbolic");
     player_settings.set_tooltip_text(Some(&crate::i18n::text("Configuración")));
     header.pack_end(&player_settings);
+    let player_cast = cast::button();
+    header.pack_end(&player_cast);
+    player_cast.connect_clicked(glib::clone!(
+        #[weak]
+        main,
+        #[strong]
+        player,
+        #[strong]
+        progress,
+        #[strong]
+        metadata_title,
+        move |_| {
+            let state = player.state();
+            if state.path.is_empty() || state.idle {
+                return;
+            }
+            progress.borrow_mut().checkpoint(&state);
+            let mut item = progress
+                .borrow()
+                .remembered_items()
+                .into_iter()
+                .find(|item| item.local_path().as_deref() == Some(state.path.as_str()))
+                .unwrap_or_else(|| library::Item {
+                    path: state.path.clone(),
+                    kind: "Movie".into(),
+                    ..Default::default()
+                });
+            item.name = metadata_title.borrow().clone();
+            if item.name.is_empty() {
+                item.name = state.title;
+            }
+            cast::show_player(&main, &item, progress.clone(), player.clone());
+        }
+    ));
+
     player_settings.connect_clicked(glib::clone!(
         #[strong]
         open_settings,

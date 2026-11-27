@@ -1742,5 +1742,9 @@
   "Personalizá la apariencia de Projektor.": {
     "en": "Customize the appearance of Projektor.",
     "pt_BR": "Personalize a aparência do Projektor."
+  },
+  "La pista de subtítulos actual no es compatible con la transmisión. Elegí otra pista de texto.": {
+    "en": "The current subtitle track is not supported for casting. Choose another text track.",
+    "pt_BR": "A faixa de legendas atual não é compatível com a transmissão. Escolha outra faixa de texto."
   }
 }
