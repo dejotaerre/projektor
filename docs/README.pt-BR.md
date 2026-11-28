@@ -73,7 +73,7 @@ Mantenha a pasta baixada para futuras compilações. As chaves de API são inser
 1. Abra **Configurações** pela engrenagem no topo e selecione **Bibliotecas**.
 2. Para obter informações e capas desde a primeira verificação, configure antes os serviços com o [guia de chaves](API_KEYS.pt-BR.md). É opcional.
 3. Escolha o tipo de conteúdo e adicione a pasta dos seus arquivos. Repita para cada pasta. Compartilhamentos NAS precisam estar montados e acessíveis pelo gerenciador de arquivos.
-4. Execute a verificação das bibliotecas. Quando terminar, feche Configurações e abra um filme.
+4. Execute a verificação das bibliotecas para a primeira carga; depois o serviço detecta novos vídeos mesmo com a janela fechada. Quando terminar, feche Configurações e abra um filme.
 5. Para transmitir, use o ícone de transmissão e escolha um receptor compatível conectado à mesma rede.
 
 A biblioteca começa vazia. Filmes, capas, credenciais e histórico não são incluídos. As capturas mostram uma biblioteca de desenvolvimento. Coleções existentes podem ser exibidas, mas esta versão não tem um assistente de migração do Jellyfin nem cria automaticamente sagas em uma biblioteca nova.
@@ -90,7 +90,7 @@ O serviço de transmissão continua quando a janela é fechada. Abra novamente p
 
 ## Dados e licença
 
-As chaves ficam em arquivos locais com permissões restritas, sem criptografia. Não publique configurações ou logs sem revisão. O monitoramento da biblioteca funciona enquanto a aplicação está aberta. Downloads de legendas podem criar arquivos ao lado do vídeo quando há permissão; legendas existentes são preservadas. Algumas transmissões precisam de espaço temporário.
+As chaves ficam em arquivos locais com permissões restritas, sem criptografia. Não publique configurações ou logs sem revisão. O serviço de vídeos é instalado ao abrir Projektor pela primeira vez, inicia ao entrar na sessão e continua com a janela fechada. Desative em **Configurações → Bibliotecas → Verificar em segundo plano**; a verificação manual e a transmissão continuam disponíveis. Verifica aproximadamente a cada 30 segundos após a verificação anterior, aguarda pelo menos 60 segundos sem alterações na cópia e preserva o catálogo se o NAS estiver desconectado. O PC precisa estar acordado e a sessão aberta. Pastas de música/áudio ainda exigem verificação manual. Downloads de legendas podem criar arquivos ao lado do vídeo quando há permissão; legendas existentes são preservadas. Algumas transmissões precisam de espaço temporário.
 
 Consulte os [detalhes e limitações](../README.md). Código original sob [MIT](../LICENSE); dependências e imagens mantêm suas licenças: [avisos](../THIRD_PARTY.md). Projektor não fornece filmes nem concede direitos sobre eles.
 

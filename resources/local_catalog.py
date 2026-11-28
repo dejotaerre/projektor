@@ -339,13 +339,12 @@ def main():
     elif mode == 'remove':
         db.execute('DELETE FROM folders WHERE id=?',(int(sys.argv[2]),));db.commit()
         result = {'message':'Carpeta retirada del catálogo; archivos y progreso conservados.','folders':folders(db)}
-    elif mode == 'scan': result = scan(db)
-    elif mode == 'auto-tick':
+    elif mode in ('scan','auto-tick'):
         lock = Path(os.environ.get('XDG_DATA_HOME',str(Path.home()/'.local/share')))/'projektor/auto.lock'
         with lock.open('a') as guard:
             try: fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
-            except BlockingIOError: print(json.dumps({'changed':False})); return
-            result=auto_tick(db)
+            except BlockingIOError: print(json.dumps({'changed':False,'message':'Ya hay un escaneo en curso.','folders':folders(db)})); return
+            result=scan(db) if mode=='scan' else auto_tick(db)
     elif mode.startswith('subtitles-'): result = subtitle_command(mode)
     elif mode.startswith('metadata-'): result = metadata_command(db, mode, sys.argv[2:])
     else: raise ValueError('Operación desconocida')

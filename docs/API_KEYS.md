@@ -34,7 +34,7 @@ TMDB documents free non-commercial API usage with attribution; commercial use ha
 3. Create an API consumer for your personal Projektor installation. If asked, use the project URL above and describe downloading matching subtitles for your own local library. Read the current terms and quota information before accepting or buying anything.
 4. Copy the generated **API key**. A website password is not an API key. The current Projektor configuration asks for the key, not your website password.
 5. Open **Settings → Libraries → Automatic subtitles**, paste the key, click **Save key**, then **Test connection**.
-6. Leave Projektor open while adding and scanning files. The current downloader looks for **Spanish subtitles with an exact file match**, preserves existing subtitles, and may write a sidecar subtitle file beside the video. The folder must be writable for that download.
+6. Open Projektor once to install its background scanner, then leave **Scan in the background** enabled in Settings → Libraries. The window may be closed while new files are detected. The current downloader looks for **Spanish subtitles with an exact file match**, preserves existing subtitles, and may write a sidecar subtitle file beside the video. The folder must be writable for that download.
 
 A successful connection proves that the credential works for the test request, not that every subtitle can be downloaded. Availability, download quotas and provider account requirements may still apply. Do not buy a subscription solely because this guide mentions the API; check the provider's current requirements first.
 

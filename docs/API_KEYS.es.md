@@ -44,7 +44,7 @@ TMDB documenta uso gratuito no comercial con atribución; el uso comercial tiene
 3. Creá un consumidor para tu instalación personal de Projektor. Si solicita web o descripción, usá la URL del proyecto y explicá que descargarás subtítulos coincidentes para tu biblioteca local. Leé las condiciones y cupos antes de aceptar o contratar algo.
 4. Copiá la **API key** generada. Tu contraseña de la web no es una clave API; Projektor no te pide esa contraseña.
 5. En **Configuración → Bibliotecas → Subtítulos automáticos**, pegá la clave, pulsá **Guardar clave** y **Probar conexión**.
-6. Mantené Projektor abierto al incorporar y escanear archivos. Actualmente busca **subtítulos en español con coincidencia exacta**, conserva los existentes y puede guardar un archivo de subtítulos junto al video. La carpeta debe permitir escritura.
+6. Abrí Projektor una vez para instalar el escáner y mantené activado **Escanear en segundo plano** en Configuración → Bibliotecas. Después podés cerrar la ventana mientras detecta archivos nuevos. Actualmente busca **subtítulos en español con coincidencia exacta**, conserva los existentes y puede guardar un archivo de subtítulos junto al video. La carpeta debe permitir escritura.
 
 Verificar la conexión no garantiza que haya un subtítulo disponible ni cupo para descargarlo. No contrates un plan solo porque esta guía menciona la API: revisá primero qué exige actualmente el proveedor para tu uso.
 

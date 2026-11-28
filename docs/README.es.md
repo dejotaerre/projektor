@@ -75,7 +75,7 @@ Conservá la carpeta descargada para futuras compilaciones. Las claves API se pe
 1. Abrí **Configuración** con el engranaje de arriba y elegí **Bibliotecas**.
 2. Si querés información y carátulas automáticas desde el primer escaneo, configurá antes los servicios con la [guía de claves](API_KEYS.es.md). Es opcional.
 3. Elegí el tipo de contenido, pulsá **Añadir carpeta…** y seleccioná la carpeta que contiene tus archivos. Repetí para cada carpeta. Los recursos NAS deben estar montados y accesibles desde tu administrador de archivos.
-4. Pulsá **Escanear bibliotecas**. Al terminar, cerrá Configuración y abrí una película para reproducirla.
+4. Pulsá **Escanear bibliotecas** para la primera carga; después el servicio detecta los videos nuevos aunque cierres la ventana. Al terminar, cerrá Configuración y abrí una película para reproducirla.
 5. Para transmitir, usá el icono de transmisión y elegí un receptor compatible conectado a la misma red.
 
 El catálogo comienza vacío. No se incluyen películas, carátulas, claves ni historial. Las capturas muestran una biblioteca de desarrollo. Se pueden visualizar colecciones existentes, pero esta versión no incorpora un asistente de migración desde Jellyfin ni crea automáticamente las sagas de una biblioteca nueva.
@@ -94,7 +94,7 @@ El servidor de transmisión continúa al cerrar la ventana. Al abrirla de nuevo 
 
 Los datos se guardan en las carpetas XDG de tu usuario: configuración, biblioteca, estado y caché de `projektor`. Las claves quedan en archivos locales con permisos restringidos, sin cifrado. No publiques configuraciones ni registros sin revisarlos.
 
-El escaneo automático funciona mientras está abierta la aplicación. Las descargas de subtítulos pueden crear archivos junto al video si hay permisos; preservan los existentes. Se necesita espacio temporal para algunas transmisiones. Consultá los [detalles y limitaciones](../README.md).
+El escáner de videos se instala al abrir Projektor por primera vez, arranca al iniciar sesión y sigue funcionando con la ventana cerrada. Podés desactivarlo en **Configuración → Bibliotecas → Escanear en segundo plano**; el escaneo manual y la transmisión siguen disponibles. Revisa aproximadamente cada 30 segundos tras terminar la revisión anterior, espera al menos 60 segundos sin cambios en la copia y conserva el catálogo cuando el NAS está desconectado. La PC debe estar despierta y tu sesión abierta. Las carpetas de música/audio aún requieren escaneo manual. Las descargas de subtítulos pueden crear archivos junto al video si hay permisos; preservan los existentes. Se necesita espacio temporal para algunas transmisiones. Consultá los [detalles y limitaciones](../README.md).
 
 Código original bajo [MIT](../LICENSE); dependencias e imágenes conservan sus licencias: [avisos](../THIRD_PARTY.md). La aplicación no proporciona películas ni concede derechos sobre ellas.
 

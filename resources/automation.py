@@ -131,7 +131,8 @@ def auto_tick(db, now=None, settle=60):
                 if path.suffix.lower() not in VIDEO or path.is_symlink() or path.stem.lower() in ('sample','trailer'):continue
                 key=str(path);old=pending.get(key)
                 if key in known and old is None:continue
-                stat=path.stat()
+                try: stat=path.stat()
+                except OSError: continue
                 if old is None or old['size']!=stat.st_size or old['mtime']!=stat.st_mtime:
                     db.execute('INSERT INTO auto_pending VALUES(?,?,?,?,?,?,?) ON CONFLICT(path) DO UPDATE SET size=excluded.size,mtime=excluded.mtime,stable_since=excluded.stable_since,next_attempt=0,status=excluded.status',(key,stat.st_size,stat.st_mtime,now,0,'Esperando a que termine la copia',folder['id']));continue
                 if old['status']=='Completado' or old['next_attempt']>now:continue
@@ -141,6 +142,10 @@ def auto_tick(db, now=None, settle=60):
         try:
             check=subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','json',key],capture_output=True,timeout=25,check=True)
             if not number(json.loads(check.stdout).get('format',{}).get('duration')):raise ValueError('El archivo todavía no tiene una duración válida')
+            current=Path(key).stat()
+            expected=db.execute('SELECT size,mtime FROM auto_pending WHERE path=?',(key,)).fetchone()
+            if expected is None or (current.st_size,current.st_mtime)!=(expected['size'],expected['mtime']):
+                continue
             if key not in known:
                 scan(db,only_paths={key},only_folders={folder['id']});changed=True
             row=db.execute('SELECT * FROM media WHERE path=?',(key,)).fetchone()

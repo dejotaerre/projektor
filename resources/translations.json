@@ -1746,5 +1746,33 @@
   "La pista de subtítulos actual no es compatible con la transmisión. Elegí otra pista de texto.": {
     "en": "The current subtitle track is not supported for casting. Choose another text track.",
     "pt_BR": "A faixa de legendas atual não é compatível com a transmissão. Escolha outra faixa de texto."
+  },
+  "El escaneo en segundo plano busca nuevos videos cada 30 segundos y espera a que la copia deje de cambiar. Continúa al cerrar la ventana mientras tu sesión esté abierta. Las carpetas desconectadas se conservan. Los subtítulos nuevos no reemplazan los existentes.": {
+    "en": "Background scanning checks for new videos every 30 seconds and waits for copying to settle. It continues after closing the window while you remain logged in. Disconnected folders are preserved. New subtitles do not replace existing ones.",
+    "pt_BR": "A verificação em segundo plano procura novos vídeos a cada 30 segundos e aguarda a cópia estabilizar. Continua com a janela fechada enquanto a sessão estiver aberta. Pastas desconectadas são preservadas. Novas legendas não substituem as existentes."
+  },
+  "Escanear en segundo plano": {
+    "en": "Scan in the background",
+    "pt_BR": "Verificar em segundo plano"
+  },
+  "Iniciar al entrar en tu sesión, aunque la ventana esté cerrada.": {
+    "en": "Start when you log in, even with the window closed.",
+    "pt_BR": "Iniciar ao entrar na sessão, mesmo com a janela fechada."
+  },
+  "Escaneo en segundo plano activado.": {
+    "en": "Background scanning enabled.",
+    "pt_BR": "Verificação em segundo plano ativada."
+  },
+  "Escaneo en segundo plano desactivado.": {
+    "en": "Background scanning disabled.",
+    "pt_BR": "Verificação em segundo plano desativada."
+  },
+  "No se pudo cambiar el servicio de escaneo. Revisá el servicio de usuario de systemd.": {
+    "en": "Could not change the scanner service. Check your systemd user service.",
+    "pt_BR": "Não foi possível alterar o serviço de verificação. Confira o serviço de usuário do systemd."
+  },
+  "Ya hay un escaneo en curso.": {
+    "en": "A scan is already running.",
+    "pt_BR": "Já existe uma verificação em andamento."
   }
 }

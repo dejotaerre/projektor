@@ -28,7 +28,7 @@ The services have their own terms, quotas and availability. Creating a key does 
 ## What you can do
 
 - Browse movies, series, music videos, music, favorites and existing collections.
-- Scan local folders and mounted NAS shares into your own SQLite catalog. While the window is running, periodically detect newly copied files after they stabilize.
+- Scan local folders and mounted NAS shares into your own SQLite catalog. A background scanner periodically detects new videos after file copying stabilizes, even with the window closed.
 - Identify new movies and series with TMDB; correct an incorrect identification manually.
 - Use Spanish, English or Brazilian Portuguese UI. Metadata downloads prioritize the chosen UI language and fill missing fields from English. Previously imported metadata is preserved.
 - Choose **English titles**, metadata-language titles or original titles independently of the UI language.
@@ -42,7 +42,7 @@ The services have their own terms, quotas and availability. Creating a key does 
 
 ## Build and install
 
-Requirements: **Rust 1.92+**, Cargo, GTK4 **4.12+**, libadwaita **1.6+**, libmpv development files, EGL/OpenGL, libclang, pkg-config, a C toolchain, Python 3, FFmpeg/ffprobe and PyChromecast. No web browser is embedded in the player.
+Requirements: **Rust 1.92+**, Cargo, GTK4 **4.12+**, libadwaita **1.6+**, libmpv development files, EGL/OpenGL, libclang, pkg-config, a C toolchain, Python 3, FFmpeg/ffprobe and PyChromecast. Background scanning and Cast require systemd user services. No web browser is embedded in the player.
 
 These steps are for **Arch Linux / CachyOS**. This preview must be compiled (turned from source code into an executable); there is no downloadable installer yet. Other distributions require compatible dependencies and have not been validated.
 
@@ -127,6 +127,21 @@ Closing the window keeps the Cast service alive. Reopen Projektor and use the Ca
 
 Casting may require temporary disk space. Session cleanup uses locks to protect active streams and removes abandoned session files when the service starts again. Media originals are not copied wholesale into the library. Subtitle downloads may create a matching sidecar file beside a video when the folder is writable; existing subtitles are preserved.
 
+## Background library updates
+
+After the first launch, the scanner starts automatically when you log in. Closing the window does not stop it. It checks for new movies, episodes and music videos about every 30 seconds after the previous check finishes, waits at least 60 seconds without file changes, and verifies the file before importing it. TMDB and subtitle lookups use your saved credentials and settings.
+
+The PC must be awake, your user session active, and the folders reachable. Disconnected NAS folders remain in the catalog. The scanner does not delete or move original videos; matching subtitle downloads may add a new subtitle file beside a video. Audio/music folders still need a manual scan.
+
+Use **Settings → Libraries → Scan in the background** to disable or enable it. Manual scanning remains available when disabled. Cast has its own service, so disabling scanning does not stop a transmission. To inspect the scanner from a terminal:
+
+```sh
+systemctl --user status projektor-library.timer
+journalctl --user -u projektor-library.service -n 30
+```
+
+A completed scan service can show `inactive (dead)` between checks; the timer should show `active (waiting)`. Logs may contain private media paths: review them before sharing.
+
 ## Data and privacy
 
 Configuration: `$XDG_CONFIG_HOME/projektor` (default `~/.config/projektor`).
@@ -138,7 +153,7 @@ Credentials are stored locally in restricted-permission configuration files, **n
 
 ## Limitations and contributing
 
-This is an early preview, not a universal TV-box client or an Internet streaming server. Automatic identification deliberately leaves ambiguous matches for manual review. Existing metadata is not automatically translated when switching UI language. Library watching currently runs with the desktop application, not as a separate always-on scanner.
+This is an early preview, not a universal TV-box client or an Internet streaming server. Automatic identification deliberately leaves ambiguous matches for manual review. Existing metadata is not automatically translated when switching UI language. Background video scanning uses a systemd user timer, installed and enabled on the first application launch. Disable it in Settings → Libraries → Scan in the background. Music/audio folders still require a manual scan.
 
 Before reporting a problem, include your distribution, desktop, app commit and a short reproduction. Remove private paths, keys and media URLs from logs. Do not upload movies or subtitle collections.
 

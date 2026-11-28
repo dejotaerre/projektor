@@ -44,7 +44,7 @@ O TMDB documenta uso gratuito não comercial com atribuição; o uso comercial t
 3. Crie um consumidor para sua instalação pessoal do Projektor. Se solicitado, informe a URL do projeto e descreva o download de legendas correspondentes à sua biblioteca local. Leia os termos e limites antes de aceitar ou contratar algo.
 4. Copie a **API key** gerada. A senha do site não é uma chave API; Projektor não solicita essa senha.
 5. Em **Configurações → Bibliotecas → Legendas automáticas**, cole a chave, clique em **Salvar chave** e em **Testar conexão**.
-6. Mantenha Projektor aberto ao adicionar e verificar arquivos. Atualmente, o download automático procura **legendas em espanhol com correspondência exata**, preserva as existentes e pode salvar um arquivo ao lado do vídeo. A pasta precisa permitir gravação.
+6. Abra Projektor uma vez para instalar o serviço e mantenha **Verificar em segundo plano** ativado em Configurações → Bibliotecas. Depois pode fechar a janela enquanto novos arquivos são detectados. Atualmente, o download automático procura **legendas em espanhol com correspondência exata**, preserva as existentes e pode salvar um arquivo ao lado do vídeo. A pasta precisa permitir gravação.
 
 Uma conexão verificada não garante legenda disponível ou cota de download. Não contrate um plano apenas porque este guia menciona a API; consulte as exigências atuais do provedor.
 

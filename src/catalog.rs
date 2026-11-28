@@ -12,18 +12,69 @@ use std::{
     time::Duration,
 };
 static REVISION: AtomicU64 = AtomicU64::new(0);
+fn background_enabled() -> bool {
+    let config = std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| glib::home_dir().join(".config"));
+    !config.join("projektor/background-disabled").exists()
+}
+fn configure_background(mode: &str) -> Result<(), String> {
+    let mut child = Command::new("/usr/bin/python3")
+        .arg("-c")
+        .arg(include_str!("../resources/background.py"))
+        .arg(mode)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(
+            format!(
+                "{}\n{}\n{}",
+                include_str!("../resources/metadata.py"),
+                include_str!("../resources/automation.py"),
+                include_str!("../resources/local_catalog.py")
+            )
+            .as_bytes(),
+        )
+        .map_err(|e| e.to_string())?;
+    let output = child.wait_with_output().map_err(|e| e.to_string())?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(String::from_utf8_lossy(&output.stderr).trim().into())
+    }
+}
 pub fn start_automatic() {
-    if std::env::var_os("PROJEKTOR_AUTOMATION_DISABLED").is_some() {
+    if std::env::var_os("PROJEKTOR_AUTOMATION_DISABLED").is_some()
+        || std::env::var_os("PROJEKTOR_SELF_TEST").is_some()
+    {
         return;
     }
     std::thread::spawn(|| {
+        if let Err(error) = configure_background("startup") {
+            eprintln!("Detección automática: {error}");
+        }
+        let directory = std::env::var_os("XDG_DATA_HOME")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| glib::home_dir().join(".local/share"))
+            .join("projektor");
+        let mut previous = None;
         loop {
-            match run(&["auto-tick".into()]) {
-                Ok(value) if value["changed"] == true => changed(),
-                Err(error) => eprintln!("Detección automática: {error}"),
-                _ => {}
+            let signature = ["library.sqlite", "library.sqlite-wal"].map(|name| {
+                std::fs::metadata(directory.join(name))
+                    .ok()
+                    .map(|m| (m.modified().ok(), m.len()))
+            });
+            if previous.as_ref() != Some(&signature) {
+                changed();
+                previous = Some(signature);
             }
-            std::thread::sleep(Duration::from_secs(30));
+            std::thread::sleep(Duration::from_secs(3));
         }
     });
 }
@@ -89,7 +140,7 @@ pub fn page() -> adw::PreferencesPage {
         .title(crate::i18n::text("Bibliotecas"))
         .icon_name("folder-videos-symbolic")
         .build();
-    let actions = adw::PreferencesGroup::builder().title(crate::i18n::text("Carpetas locales y NAS" )).description(crate::i18n::text("Estas acciones se guardan al ejecutarlas. Con Projektor abierto, se buscan títulos nuevos cada 30 segundos y se espera a que la copia deje de cambiar. Los subtítulos nuevos se guardan junto al video, sin reemplazar los existentes. Quitar una carpeta no borra archivos ni progreso." )).build();
+    let actions = adw::PreferencesGroup::builder().title(crate::i18n::text("Carpetas locales y NAS" )).description(crate::i18n::text("El escaneo en segundo plano busca nuevos videos cada 30 segundos y espera a que la copia deje de cambiar. Continúa al cerrar la ventana mientras tu sesión esté abierta. Las carpetas desconectadas se conservan. Los subtítulos nuevos no reemplazan los existentes." )).build();
     page.add(&crate::metadata::settings_group());
     page.add(&crate::metadata::subtitle_settings_group());
     page.add(&actions);
@@ -111,6 +162,49 @@ pub fn page() -> adw::PreferencesPage {
     let status = gtk::Label::new(Some(&crate::i18n::text("Cargando carpetas…")));
     status.set_wrap(true);
     actions.add(&status);
+    let background = adw::SwitchRow::builder()
+        .title(crate::i18n::text("Escanear en segundo plano"))
+        .subtitle(crate::i18n::text(
+            "Iniciar al entrar en tu sesión, aunque la ventana esté cerrada.",
+        ))
+        .active(background_enabled())
+        .build();
+    actions.add(&background);
+    let updating_background = Rc::new(std::cell::Cell::new(false));
+    background.connect_active_notify(glib::clone!(
+        #[weak] status,
+        #[strong] updating_background,
+        move |row| {
+            if updating_background.get() { return; }
+            let enabled = row.is_active();
+            row.set_sensitive(false);
+            let (tx, rx) = mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = tx.send(configure_background(if enabled { "enable" } else { "disable" }));
+            });
+            let row = row.clone();
+            glib::timeout_add_local(Duration::from_millis(100), glib::clone!(
+                #[weak] status, #[strong] updating_background,
+                #[upgrade_or] glib::ControlFlow::Break,
+                move || {
+                    let Ok(result) = rx.try_recv() else { return glib::ControlFlow::Continue; };
+                    row.set_sensitive(true);
+                    if result.is_err() {
+                        updating_background.set(true);
+                        row.set_active(!enabled);
+                        updating_background.set(false);
+                    }
+                    status.set_text(&crate::i18n::text(match result {
+                        Ok(()) if enabled => "Escaneo en segundo plano activado.",
+                        Ok(()) => "Escaneo en segundo plano desactivado.",
+                        Err(_) => "No se pudo cambiar el servicio de escaneo. Revisá el servicio de usuario de systemd.",
+                    }));
+                    glib::ControlFlow::Break
+                }
+            ));
+        }
+    ));
+
     let folders = adw::PreferencesGroup::builder()
         .title(crate::i18n::text("Carpetas incluidas"))
         .build();
