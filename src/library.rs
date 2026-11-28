@@ -1733,7 +1733,7 @@ fn detail_tracks(item: &Item, play: &Play) -> gtk::Box {
 fn detail_actions(item: &Item, play: &Play, management: &gtk::Popover) -> gtk::Box {
     let body = vertical(12);
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    let title = vertical(4);
+    let title = vertical(10);
     title.set_hexpand(true);
     title.append(&label(&item.title(), "hero-title"));
     let duration = item.run_time_ticks.unwrap_or(0.0) / 10_000_000.0;
@@ -1748,17 +1748,23 @@ fn detail_actions(item: &Item, play: &Play, management: &gtk::Popover) -> gtk::B
         .and_then(|end| end.format("%H:%M").ok())
         .map(|s| format!("  ·  Termina a las {s}"))
         .unwrap_or_default();
-    let metadata_row = gtk::Box::new(gtk::Orientation::Horizontal, 14);
     let mut metadata_item = item.clone();
     metadata_item.community_rating = None;
-    metadata_row.append(&label(
-        &format!(
-            "{}{}",
-            metadata_item.subtitle(),
-            if duration > 0.0 { ends } else { String::new() }
-        ),
-        "metadata",
-    ));
+    metadata_item.official_rating.clear();
+    let mut facts = crate::i18n::text(&format!(
+        "{}{}",
+        metadata_item.subtitle(),
+        if duration > 0.0 { ends } else { String::new() }
+    ))
+    .replace("  ·  ", "  :  ")
+    .replace(" · ", "  :  ");
+    if !item.official_rating.is_empty() {
+        facts.push_str(&format!("  :  {}", item.official_rating));
+    }
+    let facts_label = label(&facts, "detail-facts");
+    facts_label.set_wrap(true);
+    title.append(&facts_label);
+    let metadata_row = gtk::Box::new(gtk::Orientation::Horizontal, 18);
     let tmdb = item.tmdb_rating.or_else(|| {
         (item.metadata_provider == "TMDB")
             .then_some(item.community_rating)
@@ -1789,7 +1795,7 @@ fn detail_actions(item: &Item, play: &Play, management: &gtk::Popover) -> gtk::B
                     gtk::Image::from_paintable(Some(&gtk::gdk::Texture::for_pixbuf(&pixbuf)));
                 icon.set_pixel_size(20);
                 badge.append(&icon);
-                badge.append(&label(&format!("{rating:.0}%"), "rating-critics"));
+                badge.append(&label(&format!("{rating:.0}%"), "detail-rating"));
                 metadata_row.append(&badge);
             }
         }

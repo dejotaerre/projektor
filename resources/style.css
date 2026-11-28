@@ -111,5 +111,5 @@ popover.title-menu {
     color: #eeeeef;
 }
 
-.rating-imdb { color: #f5c518; }
-.rating-critics { color: #eeeeef; font-size: 16px; font-weight: 600; }
+.rating-imdb { color: #ffd166; }
+.detail-facts { color: #e3e0dc; font-size: 16px; font-weight: 600; }
