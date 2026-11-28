@@ -1771,11 +1771,12 @@ fn detail_actions(item: &Item, play: &Play, management: &gtk::Popover) -> gtk::B
             .flatten()
     });
     if let Some(rating) = tmdb.or(item.community_rating) {
-        let caption = "★";
-        metadata_row.append(&label(
-            &format!("{caption} {rating:.1}/10"),
-            "detail-rating",
-        ));
+        let badge = gtk::Box::new(gtk::Orientation::Horizontal, 5);
+        let star = label("★", "detail-rating");
+        star.add_css_class("rating-star");
+        badge.append(&star);
+        badge.append(&label(&format!("{rating:.1}/10"), "detail-rating"));
+        metadata_row.append(&badge);
     }
     for source in ["IMDb", "Rotten Tomatoes"] {
         if let Some(rating) = item.source_ratings.get(source) {

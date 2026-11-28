@@ -56,7 +56,7 @@ progressbar progress, scale trough highlight { background: #e50914; }
 .library-navigation .nav-tab { background: transparent; border-radius: 8px; padding: 8px 10px; }
 .library-navigation .nav-tab:checked { background: alpha(@accent_bg_color, 0.14); }
 
-.detail-rating { color: #ffd166; font-size: 22px; font-weight: 800; }
+.detail-rating { color: #ffffff; font-size: 22px; font-weight: 800; }
 .detail-poster-button { padding: 0; border: 0; background: transparent; border-radius: 12px; }
 .detail-poster-icon { opacity: 0; padding: 18px; border-radius: 50%; background: rgba(9,9,11,0.8); color: white; border: 1px solid white; transition: opacity 160ms ease-out; }
 .detail-poster-button:hover .detail-poster-icon, .detail-poster-button:focus-visible .detail-poster-icon { opacity: 1; }
@@ -111,7 +111,8 @@ popover.title-menu {
     color: #eeeeef;
 }
 
-.rating-imdb { color: #ffd166; }
+.rating-imdb { color: #ffffff; }
+.rating-star { color: #ffd166; }
 .detail-facts { color: #e3e0dc; font-size: 16px; font-weight: 600; }
 
 .detail-title { font-size: 56px; font-weight: 850; color: #ffffff; }
