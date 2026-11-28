@@ -110,3 +110,6 @@ popover.title-menu {
     -gtk-icon-style: symbolic;
     color: #eeeeef;
 }
+
+.rating-imdb { color: #f5c518; }
+.rating-critics { color: #ef806e; }

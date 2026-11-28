@@ -492,3 +492,144 @@ pub fn identify(parent: &impl IsA<gtk::Widget>, item: &Item, saved: Rc<dyn Fn(It
         );
     }
 }
+
+pub fn ratings_settings_group() -> adw::PreferencesGroup {
+    let group = adw::PreferencesGroup::builder().title(crate::i18n::text("Calificaciones adicionales · OMDb (opcional)" ))
+        .description(crate::i18n::text("IMDb y Rotten Tomatoes cuando estén disponibles. Clave independiente y opcional. Los datos se guardan durante 30 días. OMDb: contenido CC BY-NC 4.0." ))
+        .build();
+    let token = adw::PasswordEntryRow::builder()
+        .title(crate::i18n::text("Clave API de OMDb"))
+        .build();
+    group.add(&token);
+    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let save = gtk::Button::with_label(&crate::i18n::text("Guardar clave"));
+    let test = gtk::Button::with_label(&crate::i18n::text("Probar conexión"));
+    buttons.append(&save);
+    buttons.append(&test);
+    group.add(&buttons);
+    group.add(&gtk::LinkButton::with_label(
+        "https://www.omdbapi.com/apikey.aspx",
+        &crate::i18n::text("Obtener una clave gratuita de OMDb"),
+    ));
+    let status = gtk::Label::new(Some(&crate::i18n::text("Comprobando configuración…")));
+    status.set_wrap(true);
+    group.add(&status);
+    background(
+        vec!["metadata-ratings-config".into()],
+        None,
+        glib::clone!(
+            #[weak]
+            status,
+            move |result| {
+                status.set_text(&crate::i18n::text(match result {
+                    Ok(ref value) if value["configured"] == true => {
+                        "Ya hay una clave guardada. Dejá el campo vacío para conservarla."
+                    }
+                    Ok(_) => "Todavía no hay una clave guardada.",
+                    Err(ref e) => e,
+                }));
+            }
+        ),
+    );
+    save.connect_clicked(glib::clone!(
+        #[weak]
+        token,
+        #[weak]
+        status,
+        #[weak]
+        buttons,
+        move |_| {
+            buttons.set_sensitive(false);
+            status.set_text(&crate::i18n::text("Guardando clave…"));
+            let input = serde_json::json!({"token": token.text().as_str()}).to_string();
+            background(
+                vec!["metadata-ratings-save".into()],
+                Some(input),
+                glib::clone!(
+                    #[weak]
+                    token,
+                    #[weak]
+                    status,
+                    #[weak]
+                    buttons,
+                    move |result| {
+                        buttons.set_sensitive(true);
+                        match result {
+                            Ok(value) => {
+                                token.set_text(&crate::i18n::text(""));
+                                status.set_text(&crate::i18n::text(
+                                    value["message"].as_str().unwrap_or("Guardado"),
+                                ));
+                            }
+                            Err(error) => status.set_text(&crate::i18n::text(&error)),
+                        }
+                    }
+                ),
+            );
+        }
+    ));
+    test.connect_clicked(glib::clone!(
+        #[weak]
+        status,
+        #[weak]
+        buttons,
+        move |_| {
+            buttons.set_sensitive(false);
+            status.set_text(&crate::i18n::text("Conectando con OMDb…"));
+            background(
+                vec!["metadata-ratings-test".into()],
+                None,
+                glib::clone!(
+                    #[weak]
+                    status,
+                    #[weak]
+                    buttons,
+                    move |result| {
+                        buttons.set_sensitive(true);
+                        match result {
+                            Ok(value) => status.set_text(&crate::i18n::text(
+                                value["message"].as_str().unwrap_or("Conectado"),
+                            )),
+                            Err(error) => status.set_text(&crate::i18n::text(&error)),
+                        }
+                    }
+                ),
+            );
+        }
+    ));
+    let refresh = gtk::Button::with_label(&crate::i18n::text("Completar calificaciones"));
+    group.add(&refresh);
+    refresh.connect_clicked(glib::clone!(
+        #[weak]
+        refresh,
+        #[weak]
+        status,
+        move |_| {
+            refresh.set_sensitive(false);
+            status.set_text(&crate::i18n::text("Consultando calificaciones…"));
+            background(
+                vec!["metadata-ratings-refresh".into()],
+                None,
+                glib::clone!(
+                    #[weak]
+                    refresh,
+                    #[weak]
+                    status,
+                    move |result| {
+                        refresh.set_sensitive(true);
+                        match result {
+                            Ok(value) => {
+                                crate::catalog::changed();
+                                status.set_text(&crate::i18n::text(
+                                    value["message"].as_str().unwrap_or("Guardado"),
+                                ));
+                            }
+                            Err(error) => status.set_text(&crate::i18n::text(&error)),
+                        }
+                    }
+                ),
+            );
+        }
+    ));
+    group
+}

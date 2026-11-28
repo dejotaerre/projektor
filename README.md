@@ -184,3 +184,14 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 Metadata and illustrative movie artwork: [The Movie Database](https://www.themoviedb.org/). Optional subtitles: [OpenSubtitles.com](https://www.opensubtitles.com/).
 
 Projektor does not supply movies or grant rights to media. Use media you are entitled to access and comply with each provider's terms.
+
+### Optional IMDb and Rotten Tomatoes ratings
+
+Projektor can show TMDB, IMDb (out of 10) and Rotten Tomatoes critics scores (percent) separately when available. Extra ratings use **OMDb**, a different service from TMDB and OpenSubtitles. No OMDb key is needed for playback or existing imported scores.
+
+1. Open [OMDb key registration](https://www.omdbapi.com/apikey.aspx), select **FREE** (currently 1,000 requests/day), enter your email and complete the form.
+2. Follow the activation instructions in the email. Never post your key in GitHub issues or screenshots.
+3. In Projektor, open **Settings → Libraries → Additional ratings · OMDb (optional)**. Paste the key, select **Save key**, then **Test connection**.
+4. Select **Complete ratings** for your existing library. Each click handles up to 100 titles with IMDb IDs; repeat for larger libraries. Results are cached for 30 days. Newly identified titles query OMDb automatically when configured.
+
+Coverage varies: a missing score is omitted, not shown as zero. OMDb content is licensed CC BY-NC 4.0; the app code’s MIT license does not relicense provider data.

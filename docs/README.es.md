@@ -109,3 +109,14 @@ El escáner de videos se instala al abrir Projektor por primera vez, arranca al 
 Código original bajo [MIT](../LICENSE); dependencias e imágenes conservan sus licencias: [avisos](../THIRD_PARTY.md). La aplicación no proporciona películas ni concede derechos sobre ellas.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+### Calificaciones de IMDb y Rotten Tomatoes (opcional)
+
+Se muestran separadas de TMDB: IMDb sobre 10 y Rotten Tomatoes como porcentaje de críticas positivas. Para descargarlas se usa **OMDb**, con una clave diferente de TMDB y OpenSubtitles. No hace falta para reproducir ni para ver notas ya importadas.
+
+1. Abrí [el registro de OMDb](https://www.omdbapi.com/apikey.aspx), elegí **FREE** (actualmente 1.000 consultas diarias), ingresá tu correo y completá el formulario.
+2. Seguí las instrucciones de activación del correo. No publiques la clave ni capturas donde se vea.
+3. En **Configuración → Bibliotecas → Calificaciones adicionales · OMDb (opcional)** pegá la clave, pulsá **Guardar clave** y **Probar conexión**.
+4. Usá **Completar calificaciones** para tu biblioteca existente. Cada tanda consulta hasta 100 títulos con identificador IMDb; repetí para bibliotecas mayores. Los resultados se reutilizan durante 30 días. Los títulos nuevos identificados consultan OMDb automáticamente si está configurado.
+
+Si no hay puntuación, no se muestra. El contenido de OMDb tiene licencia CC BY-NC 4.0, independiente de la licencia MIT del código.

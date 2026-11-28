@@ -231,6 +231,7 @@ def summary(result, kind):
     }
 
 def metadata_command(db, mode, args):
+    if mode.startswith('metadata-ratings-'): return ratings_command(db, mode)
     if mode == 'metadata-person': return person_details(db,*args)
     if mode == 'metadata-config':
         return {'configured': bool(provider_config().get('token'))}
@@ -275,7 +276,7 @@ def metadata_command(db, mode, args):
         info = summary(result, kind)
         patch = {'Genres': [g['name'] for g in result.get('genres', []) if g.get('name')], 'Name': info['name'], 'EnglishTitle':english, 'OriginalTitle': info['original'], 'Overview': info['overview'],
                  'ProductionYear': int(info['year']) if info['year'].isdigit() else None,
-                 'CommunityRating': result.get('vote_average'),
+                 'CommunityRating': result.get('vote_average'), 'TmdbRating': result.get('vote_average'),
                  'MetadataLanguage':requested, 'OverviewLanguage':overview_language, 'MetadataProvider':'TMDB', 'MetadataUrl':info['url'], 'MetadataId':str(identifier)}
         previous = db.execute('SELECT data FROM metadata_overrides WHERE path=?', (row['path'],)).fetchone()
         previous_data = json.loads(previous['data']) if previous else json.loads(row['data'])
@@ -296,5 +297,86 @@ def metadata_command(db, mode, args):
             db.execute('INSERT INTO metadata_overrides(path,provider,provider_id,data,updated) VALUES(?,?,?,?,?) ON CONFLICT(path) DO UPDATE SET provider=excluded.provider,provider_id=excluded.provider_id,data=excluded.data,updated=excluded.updated',
                        (row['path'],'TMDB',str(identifier),json.dumps(patch,ensure_ascii=False),int(time.time())))
         audit_finish(audit, ('Identificación automática: ' if len(args)>2 and args[2]=='automatic' else 'Identificación manual: ')+row['name']+' → '+info['name']+' ('+info['year']+'), TMDB '+str(identifier)+'.')
+        try: refresh_ratings(db, row['path'], patch)
+        except ValueError: pass
         return {'message': 'Identificación y carátulas guardadas.', 'items':query(db)['items']}
+    raise ValueError('Operación de metadatos desconocida')
+
+# Las valoraciones se conservan separadas del proveedor de sinopsis y carátulas.
+def ratings_config_path():
+    return provider_config_path().with_name('ratings.json')
+
+def ratings_key():
+    try: return json.loads(ratings_config_path().read_text()).get('token', '')
+    except (OSError, ValueError): return ''
+
+def omdb(identifier):
+    if not re.fullmatch(r'tt\d{7,10}', identifier): raise ValueError('IMDb ID inválido')
+    key = ratings_key()
+    if not key: raise ValueError('Configurá una clave de OMDb para descargar calificaciones adicionales.')
+    url = 'https://www.omdbapi.com/?' + urllib.parse.urlencode({'apikey':key,'i':identifier})
+    try:
+        with urllib.request.urlopen(url, timeout=15) as response: data = json.loads(response.read(1_000_001))
+    except (OSError, ValueError): raise ValueError('No se pudo consultar OMDb. Revisá la clave, la conexión o el límite diario.') from None
+    if data.get('Response') != 'True':
+        if data.get('Error') == 'Movie not found!': return {}
+        raise ValueError('No se pudo consultar OMDb. Revisá la clave, la conexión o el límite diario.')
+    if data.get('imdbID') != identifier: raise ValueError('IMDb ID inválido')
+    result = {}
+    for entry in data.get('Ratings', []):
+        source, value = entry.get('Source'), str(entry.get('Value',''))
+        if source == 'Internet Movie Database' and re.fullmatch(r'\d+(\.\d+)?/10', value):
+            number = float(value[:-3])
+            if 0 <= number <= 10: result['IMDb'] = number
+        elif source == 'Rotten Tomatoes' and re.fullmatch(r'\d+%', value):
+            number = int(value[:-1])
+            if 0 <= number <= 100: result['Rotten Tomatoes'] = number
+    return result
+
+def refresh_ratings(db, path, item):
+    identifier = (item.get('ProviderIds') or {}).get('Imdb','')
+    if not re.fullmatch(r'tt\d{7,10}', identifier) or not ratings_key(): return False
+    cached = db.execute('SELECT * FROM ratings_cache WHERE path=?',(path,)).fetchone()
+    if cached and cached['imdb_id'] == identifier and cached['updated'] > time.time()-30*86400: return False
+    result = omdb(identifier)
+    previous = json.loads(cached['data']) if cached and cached['imdb_id']==identifier else {}
+    previous.update(result)
+    with db:
+        db.execute('INSERT OR REPLACE INTO ratings_cache VALUES(?,?,?,?)',(path,identifier,json.dumps(previous),int(time.time())))
+    return True
+
+def ratings_command(db, mode):
+    if mode == 'metadata-ratings-config': return {'configured':bool(ratings_key())}
+    if mode == 'metadata-ratings-save':
+        key = str(json.load(sys.stdin).get('token','')).strip() or ratings_key()
+        if not re.fullmatch(r'[A-Za-z0-9]{4,128}',key): raise ValueError('Ingresá una clave de OMDb válida.')
+        path=ratings_config_path(); path.parent.mkdir(parents=True,exist_ok=True)
+        audit=audit_backup()
+        if path.exists(): shutil.copy2(path,audit[2]/'ratings.json')
+        fd,temp=tempfile.mkstemp(dir=path.parent,prefix='.ratings-')
+        try:
+            with os.fdopen(fd,'w') as stream: json.dump({'token':key},stream)
+            os.replace(temp,path)
+        finally:
+            if os.path.exists(temp): os.unlink(temp)
+        audit_finish(audit,'Clave de OMDb guardada localmente con permisos 0600.')
+        return {'message':'Clave guardada. Usá «Probar conexión» para verificarla.'}
+    if mode == 'metadata-ratings-test':
+        omdb('tt0088763')
+        return {'message':'Conexión con OMDb verificada.'}
+    if mode == 'metadata-ratings-refresh':
+        if not ratings_key(): raise ValueError('Configurá una clave de OMDb para descargar calificaciones adicionales.')
+        audit=audit_backup(db)
+        count=0
+        for row in db.execute("SELECT * FROM media WHERE kind IN ('Movie','Series')").fetchall():
+            item=json.loads(row['data'])
+            override=db.execute('SELECT data FROM metadata_overrides WHERE path=?',(row['path'],)).fetchone()
+            if override:item.update(json.loads(override['data']))
+            try: count += refresh_ratings(db,row['path'],item)
+            except ValueError:
+                audit_finish(audit,'Consulta de OMDb interrumpida; se conservaron las calificaciones ya obtenidas.')
+                raise
+            if count >= 100: break
+        audit_finish(audit,'Calificaciones adicionales consultadas: '+str(count)+'.')
+        return {'message':'Calificaciones actualizadas. Cada tanda consulta hasta 100 títulos; los datos recientes se reutilizan.'}
     raise ValueError('Operación de metadatos desconocida')

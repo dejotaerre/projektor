@@ -67,6 +67,7 @@ def connect():
           stable_since REAL NOT NULL, next_attempt REAL NOT NULL, status TEXT NOT NULL, folder_id INTEGER NOT NULL REFERENCES folders(id) ON DELETE CASCADE);
         PRAGMA user_version=5;
         """)
+    db.execute('CREATE TABLE IF NOT EXISTS ratings_cache (path TEXT PRIMARY KEY, imdb_id TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL)')
     return db
 
 def folders(db):
@@ -288,6 +289,9 @@ def query(db, parent=None):
         item = json.loads(row['data'])
         local_title = item.get('Name', '')
         item.update(overrides.get(row['path'], {}))
+        rating = db.execute('SELECT * FROM ratings_cache WHERE path=?',(row['path'],)).fetchone()
+        if rating and rating['imdb_id'] == (item.get('ProviderIds') or {}).get('Imdb',''):
+            item['SourceRatings'] = json.loads(rating['data'])
         item['LocalTitle'] = local_title
         if categories.get(row['folder_id']) == 'musicvideos': item['MediaCategory'] = 'MusicVideo'
         if row['parent_id'] in shows:

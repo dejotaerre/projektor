@@ -142,6 +142,7 @@ pub fn page() -> adw::PreferencesPage {
         .build();
     let actions = adw::PreferencesGroup::builder().title(crate::i18n::text("Carpetas locales y NAS" )).description(crate::i18n::text("El escaneo en segundo plano busca nuevos videos cada 30 segundos y espera a que la copia deje de cambiar. Continúa al cerrar la ventana mientras tu sesión esté abierta. Las carpetas desconectadas se conservan. Los subtítulos nuevos no reemplazan los existentes." )).build();
     page.add(&crate::metadata::settings_group());
+    page.add(&crate::metadata::ratings_settings_group());
     page.add(&crate::metadata::subtitle_settings_group());
     page.add(&actions);
     let kind = adw::ComboRow::builder()

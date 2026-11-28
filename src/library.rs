@@ -85,6 +85,8 @@ pub struct Item {
     pub production_year: Option<u32>,
     pub overview: String,
     pub community_rating: Option<f64>,
+    pub tmdb_rating: Option<f64>,
+    pub source_ratings: HashMap<String, f64>,
     pub run_time_ticks: Option<f64>,
     pub image_tags: HashMap<String, String>,
     pub backdrop_image_tags: Vec<String>,
@@ -1757,12 +1759,33 @@ fn detail_actions(item: &Item, play: &Play, management: &gtk::Popover) -> gtk::B
         ),
         "metadata",
     ));
-    if let Some(rating) = item.community_rating {
-        let rating_label = label(&format!("★ {rating:.1}"), "detail-rating");
-        rating_label.set_tooltip_text(Some(&crate::i18n::text(
-            "Calificación de la comunidad · sobre 10",
-        )));
-        metadata_row.append(&rating_label);
+    let tmdb = item.tmdb_rating.or_else(|| {
+        (item.metadata_provider == "TMDB")
+            .then_some(item.community_rating)
+            .flatten()
+    });
+    if let Some(rating) = tmdb.or(item.community_rating) {
+        let caption = if tmdb.is_some() { "TMDB" } else { "★" };
+        metadata_row.append(&label(
+            &format!("{caption} {rating:.1}/10"),
+            "detail-rating",
+        ));
+    }
+    for source in ["IMDb", "Rotten Tomatoes"] {
+        if let Some(rating) = item.source_ratings.get(source) {
+            let text = if source == "IMDb" {
+                format!("IMDb {rating:.1}/10")
+            } else {
+                format!("Rotten Tomatoes {rating:.0}%")
+            };
+            let badge = label(&text, "detail-rating");
+            badge.add_css_class(if source == "IMDb" {
+                "rating-imdb"
+            } else {
+                "rating-critics"
+            });
+            metadata_row.append(&badge);
+        }
     }
     title.append(&metadata_row);
     row.append(&title);

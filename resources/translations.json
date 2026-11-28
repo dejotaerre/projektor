@@ -1886,5 +1886,57 @@
   "Identificar": {
     "en": "Identify",
     "pt_BR": "Identificar"
+  },
+  "Calificaciones adicionales · OMDb (opcional)": {
+    "en": "Additional ratings · OMDb (optional)",
+    "pt_BR": "Avaliações adicionais · OMDb (opcional)"
+  },
+  "IMDb y Rotten Tomatoes cuando estén disponibles. Clave independiente y opcional. Los datos se guardan durante 30 días. OMDb: contenido CC BY-NC 4.0.": {
+    "en": "IMDb and Rotten Tomatoes when available. Separate, optional key. Results are cached for 30 days. OMDb content: CC BY-NC 4.0.",
+    "pt_BR": "IMDb e Rotten Tomatoes quando disponíveis. Chave separada e opcional. Os resultados são armazenados por 30 dias. Conteúdo OMDb: CC BY-NC 4.0."
+  },
+  "Clave API de OMDb": {
+    "en": "OMDb API key",
+    "pt_BR": "Chave de API do OMDb"
+  },
+  "Obtener una clave gratuita de OMDb": {
+    "en": "Get a free OMDb key",
+    "pt_BR": "Obter uma chave gratuita do OMDb"
+  },
+  "Completar calificaciones": {
+    "en": "Complete ratings",
+    "pt_BR": "Completar avaliações"
+  },
+  "Consultando calificaciones…": {
+    "en": "Fetching ratings…",
+    "pt_BR": "Buscando avaliações…"
+  },
+  "Conectando con OMDb…": {
+    "en": "Connecting to OMDb…",
+    "pt_BR": "Conectando ao OMDb…"
+  },
+  "Conexión con OMDb verificada.": {
+    "en": "OMDb connection verified.",
+    "pt_BR": "Conexão com OMDb verificada."
+  },
+  "Ingresá una clave de OMDb válida.": {
+    "en": "Enter a valid OMDb key.",
+    "pt_BR": "Insira uma chave válida do OMDb."
+  },
+  "IMDb ID inválido": {
+    "en": "Invalid IMDb ID",
+    "pt_BR": "ID do IMDb inválido"
+  },
+  "Configurá una clave de OMDb para descargar calificaciones adicionales.": {
+    "en": "Configure an OMDb key to download additional ratings.",
+    "pt_BR": "Configure uma chave do OMDb para baixar avaliações adicionais."
+  },
+  "No se pudo consultar OMDb. Revisá la clave, la conexión o el límite diario.": {
+    "en": "Could not query OMDb. Check your key, connection or daily limit.",
+    "pt_BR": "Não foi possível consultar o OMDb. Verifique a chave, a conexão ou o limite diário."
+  },
+  "Calificaciones actualizadas. Cada tanda consulta hasta 100 títulos; los datos recientes se reutilizan.": {
+    "en": "Ratings updated. Each batch queries up to 100 titles; recent results are reused.",
+    "pt_BR": "Avaliações atualizadas. Cada lote consulta até 100 títulos; os resultados recentes são reutilizados."
   }
 }

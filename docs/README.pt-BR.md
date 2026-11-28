@@ -105,3 +105,14 @@ As chaves ficam em arquivos locais com permissões restritas, sem criptografia. 
 Consulte os [detalhes e limitações](../README.md). Código original sob [MIT](../LICENSE); dependências e imagens mantêm suas licenças: [avisos](../THIRD_PARTY.md). Projektor não fornece filmes nem concede direitos sobre eles.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+### Avaliações do IMDb e Rotten Tomatoes (opcional)
+
+As notas são separadas: IMDb de 0 a 10 e Rotten Tomatoes como porcentagem de críticas positivas. O serviço **OMDb** exige uma chave diferente das chaves do TMDB e OpenSubtitles. Ela não é necessária para reproduzir vídeos nem para mostrar notas já importadas.
+
+1. Abra [o cadastro do OMDb](https://www.omdbapi.com/apikey.aspx), escolha **FREE** (atualmente 1.000 consultas diárias), informe seu e-mail e preencha o formulário.
+2. Siga as instruções de ativação recebidas por e-mail. Não publique sua chave nem capturas que a mostrem.
+3. Em **Configurações → Bibliotecas → Avaliações adicionais · OMDb (opcional)**, cole a chave, salve e teste a conexão.
+4. Clique em **Completar avaliações** para a biblioteca existente. Cada lote consulta até 100 títulos com ID do IMDb; repita para bibliotecas maiores. Os resultados são reutilizados por 30 dias. Novos títulos identificados consultam o OMDb automaticamente quando configurado.
+
+Notas indisponíveis são omitidas. O conteúdo do OMDb tem licença CC BY-NC 4.0, independente da licença MIT do código.
