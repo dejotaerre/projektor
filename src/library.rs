@@ -1735,7 +1735,7 @@ fn detail_actions(item: &Item, play: &Play, management: &gtk::Popover) -> gtk::B
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     let title = vertical(10);
     title.set_hexpand(true);
-    title.append(&label(&item.title(), "hero-title"));
+    title.append(&label(&item.title(), "detail-title"));
     let duration = item.run_time_ticks.unwrap_or(0.0) / 10_000_000.0;
     let remaining = duration
         - item
