@@ -392,28 +392,6 @@ fn hero(item: &Item, images: &Rc<Images>, play: &Play, compact: bool) -> gtk::Ov
         .child(&picture)
         .build();
     overlay.set_child(Some(&background));
-    if !compact {
-        let last_width = Rc::new(Cell::new(0));
-        overlay.add_tick_callback(glib::clone!(
-            #[weak]
-            background,
-            #[strong]
-            last_width,
-            #[upgrade_or]
-            glib::ControlFlow::Break,
-            move |widget, _| {
-                let width = widget.width();
-                if width > 0 && last_width.replace(width) != width {
-                    let height = (width * 34 / 100).clamp(380, 640);
-                    background.set_max_content_height(-1);
-                    background.set_min_content_height(height);
-                    background.set_height_request(height);
-                    background.set_max_content_height(height);
-                }
-                glib::ControlFlow::Continue
-            }
-        ));
-    }
 
     let shade = vertical(0);
     shade.add_css_class("hero-shade");
@@ -506,6 +484,25 @@ fn featured(items: &[Item], images: &Rc<Images>, play: &Play) -> gtk::Stack {
     let stack = gtk::Stack::new();
     stack.set_transition_type(gtk::StackTransitionType::Crossfade);
     stack.set_transition_duration(550);
+    // El tamaño pertenece al contenedor persistente, no a cada película entrante.
+    stack.set_height_request(380);
+    stack.set_vhomogeneous(true);
+    stack.set_overflow(gtk::Overflow::Hidden);
+    let last_width = Cell::new(0);
+    let last_geometry = Cell::new((0, 0));
+    stack.add_tick_callback(move |widget, _| {
+        let width = widget.width();
+        if width > 0 && last_width.replace(width) != width {
+            widget.set_height_request((width * 34 / 100).clamp(380, 640));
+        }
+        if std::env::var_os("PROJEKTOR_FEATURED_TEST").is_some() {
+            let geometry = (width, widget.height());
+            if last_geometry.replace(geometry) != geometry {
+                eprintln!("FEATURED_TEST geometry {} {}", geometry.0, geometry.1);
+            }
+        }
+        glib::ControlFlow::Continue
+    });
     let seed = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
