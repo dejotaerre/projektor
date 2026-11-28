@@ -212,7 +212,7 @@
     "pt_BR": "Voltar à biblioteca"
   },
   "Reproducir desde el principio": {
-    "en": "Play from beginning",
+    "en": "Play from the beginning",
     "pt_BR": "Reproduzir desde o início"
   },
   "Información no disponible": {
@@ -1193,7 +1193,7 @@
   },
   "El archivo no está disponible.": {
     "en": "The file is unavailable.",
-    "pt_BR": "O arquivo está indisponível."
+    "pt_BR": "O arquivo não está disponível."
   },
   "El archivo todavía no tiene una duración válida": {
     "en": "The file does not have a valid duration yet",
@@ -1774,5 +1774,113 @@
   "Ya hay un escaneo en curso.": {
     "en": "A scan is already running.",
     "pt_BR": "Já existe uma verificação em andamento."
+  },
+  "Administrar subtítulos": {
+    "en": "Manage subtitles",
+    "pt_BR": "Gerenciar legendas"
+  },
+  "Administrar subtítulos…": {
+    "en": "Manage subtitles…",
+    "pt_BR": "Gerenciar legendas…"
+  },
+  "Mis subtítulos": {
+    "en": "My subtitles",
+    "pt_BR": "Minhas legendas"
+  },
+  "Buscar otros subtítulos": {
+    "en": "Find other subtitles",
+    "pt_BR": "Buscar outras legendas"
+  },
+  "Título o nombre de la versión": {
+    "en": "Title or release name",
+    "pt_BR": "Título ou nome da versão"
+  },
+  "Portugués": {
+    "en": "Portuguese",
+    "pt_BR": "Português"
+  },
+  "Integrado": {
+    "en": "Embedded",
+    "pt_BR": "Integrada"
+  },
+  "Más resultados": {
+    "en": "More results",
+    "pt_BR": "Mais resultados"
+  },
+  "Cargando subtítulos…": {
+    "en": "Loading subtitles…",
+    "pt_BR": "Carregando legendas…"
+  },
+  "Buscando subtítulos…": {
+    "en": "Searching for subtitles…",
+    "pt_BR": "Buscando legendas…"
+  },
+  "No se encontraron subtítulos.": {
+    "en": "No subtitles found.",
+    "pt_BR": "Nenhuma legenda encontrada."
+  },
+  "No hay subtítulos disponibles para este título.": {
+    "en": "No subtitles are available for this title.",
+    "pt_BR": "Não há legendas disponíveis para este título."
+  },
+  "Compará la versión y elegí Descargar.": {
+    "en": "Compare the release and choose Download.",
+    "pt_BR": "Compare a versão e escolha Baixar."
+  },
+  "Incluye descripciones de sonidos": {
+    "en": "Includes sound descriptions",
+    "pt_BR": "Inclui descrições de sons"
+  },
+  "Traducción automática": {
+    "en": "Machine translation",
+    "pt_BR": "Tradução automática"
+  },
+  "Descargar": {
+    "en": "Download",
+    "pt_BR": "Baixar"
+  },
+  "Descargando subtítulo…": {
+    "en": "Downloading subtitle…",
+    "pt_BR": "Baixando legenda…"
+  },
+  "Elegí una versión compatible con tu archivo. La búsqueda manual no garantiza sincronización. Cada descarga consume el cupo del proveedor.": {
+    "en": "Choose a release compatible with your file. Manual search does not guarantee synchronization. Each download uses your provider quota.",
+    "pt_BR": "Escolha uma versão compatível com seu arquivo. A busca manual não garante sincronização. Cada download consome a cota do provedor."
+  },
+  "Subtítulo guardado. Elegilo en la pista de subtítulos al reproducir.": {
+    "en": "Subtitle saved. Select it in the subtitle tracks when playing.",
+    "pt_BR": "Legenda salva. Selecione-a nas faixas de legendas ao reproduzir."
+  },
+  "Este subtítulo ya existe; no se reemplazó.": {
+    "en": "This subtitle already exists; it was not replaced.",
+    "pt_BR": "Esta legenda já existe; não foi substituída."
+  },
+  "Idioma de subtítulos no válido.": {
+    "en": "Invalid subtitle language.",
+    "pt_BR": "Idioma de legenda inválido."
+  },
+  "Ingresá un título para buscar.": {
+    "en": "Enter a title to search.",
+    "pt_BR": "Digite um título para buscar."
+  },
+  "Subtítulo no válido.": {
+    "en": "Invalid subtitle.",
+    "pt_BR": "Legenda inválida."
+  },
+  "El título no está disponible.": {
+    "en": "The title is unavailable.",
+    "pt_BR": "O título não está disponível."
+  },
+  "Abrir carpeta del archivo": {
+    "en": "Open file folder",
+    "pt_BR": "Abrir pasta do arquivo"
+  },
+  "Información multimedia": {
+    "en": "Media information",
+    "pt_BR": "Informações de mídia"
+  },
+  "Descargas": {
+    "en": "Downloads",
+    "pt_BR": "Downloads"
   }
 }

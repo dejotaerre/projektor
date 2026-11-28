@@ -7,6 +7,7 @@ mod metadata;
 mod mpv;
 mod progress;
 mod settings;
+mod subtitles;
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
 use std::{

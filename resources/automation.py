@@ -26,6 +26,10 @@ def subtitle_api(endpoint, params=None, body=None):
     except (OSError,ValueError): raise ValueError('No se pudo conectar con OpenSubtitles.') from None
 
 def subtitle_command(mode):
+    if mode in ('subtitles-list','subtitles-search','subtitles-download'):
+        db=connect()
+        try: return manual_subtitles(mode,sys.argv[2:],db)
+        finally: db.close()
     if mode=='subtitles-config': return {'configured':bool(subtitle_config().get('key'))}
     if mode=='subtitles-save':
         key=json.load(sys.stdin).get('key','').strip()
@@ -161,3 +165,82 @@ def auto_tick(db, now=None, settle=60):
             message=str(error) if isinstance(error,ValueError) else 'Archivo incompleto, no disponible o error de lectura'
             db.execute('UPDATE auto_pending SET status=?,next_attempt=? WHERE path=?',(message,now+300,key));db.execute('UPDATE folders SET status=? WHERE id=?',(message,folder['id']));db.commit()
     return {'changed':changed,'pending':db.execute("SELECT count(*) FROM auto_pending WHERE status!='Completado'").fetchone()[0]}
+
+
+def subtitle_title(db, identifier):
+    row=db.execute("SELECT * FROM media WHERE id=?", (identifier,)).fetchone()
+    if row is None or row['kind'] not in ('Movie','Episode'):
+        raise ValueError('El título no está disponible.')
+    path=Path(row['path'])
+    if not path.is_file(): raise ValueError('El archivo no está disponible.')
+    return path
+
+
+def subtitle_inventory(path):
+    result=subprocess.run(['ffprobe','-v','error','-show_streams','-of','json',str(path)],
+                          capture_output=True,timeout=30,check=True)
+    streams=json.loads(result.stdout).get('streams',[])
+    current=[]
+    for stream in streams:
+        if stream.get('codec_type')=='subtitle':
+            current.append({'name':str(stream.get('tags',{}).get('title') or stream.get('tags',{}).get('language') or 'Sin idioma'),
+                            'format':stream.get('codec_name',''), 'external':False})
+    for candidate in sorted(path.parent.iterdir()):
+        if candidate.is_symlink() or not candidate.is_file() or candidate.suffix.lower() not in ('.srt','.ass','.ssa','.vtt','.sub','.idx'):
+            continue
+        if candidate.stem.casefold()==path.stem.casefold() or candidate.stem.casefold().startswith(path.stem.casefold()+'.'):
+            current.append({'name':candidate.name, 'format':candidate.suffix[1:], 'external':True})
+    return current
+
+
+def manual_subtitles(mode, args, db):
+    path=subtitle_title(db,args[0])
+    if mode=='subtitles-list':
+        return {'current':subtitle_inventory(path), 'filename':path.name}
+    language=args[1]
+    if language not in ('es','en','pt-br','pt'):
+        raise ValueError('Idioma de subtítulos no válido.')
+    if mode=='subtitles-search':
+        query=args[2].strip()
+        if not query or len(query)>250: raise ValueError('Ingresá un título para buscar.')
+        page=max(1,min(100,int(args[3]))) if len(args)>3 else 1
+        response=subtitle_api('subtitles',{'query':query,'languages':language,'page':page,'order_by':'download_count','order_direction':'desc'})
+        results=[]
+        for result in response.get('data',[]):
+            entry=result.get('attributes',{})
+            feature=entry.get('feature_details',{})
+            for file in entry.get('files',[]):
+                file_id=file.get('file_id')
+                if not isinstance(file_id,int) or file_id<=0: continue
+                results.append({'file_id':file_id, 'name':entry.get('release') or file.get('file_name') or feature.get('title') or 'Sin nombre',
+                                'title':feature.get('title',''), 'year':feature.get('year',''),
+                                'language':entry.get('language',language), 'downloads':entry.get('download_count',0),
+                                'hearing_impaired':bool(entry.get('hearing_impaired')),
+                                'machine_translated':bool(entry.get('ai_translated') or entry.get('machine_translated')),
+                                'fps':entry.get('fps','')})
+        return {'results':results,'page':page,'total_pages':int(response.get('total_pages') or 1)}
+    if mode!='subtitles-download': raise ValueError('Operación desconocida')
+    file_id=int(args[2])
+    if file_id<=0: raise ValueError('Subtítulo no válido.')
+    target=path.with_name(path.stem+'.'+language+'.os-'+str(file_id)+'.srt')
+    if target.exists() or target.is_symlink(): raise ValueError('Este subtítulo ya existe; no se reemplazó.')
+    download=subtitle_api('download',body={'file_id':file_id,'sub_format':'srt'})
+    url=urllib.parse.urlparse(download['link'])
+    if url.scheme!='https' or not (url.hostname=='opensubtitles.com' or (url.hostname or '').endswith('.opensubtitles.com')):
+        raise ValueError('Enlace de subtítulos inválido')
+    with urllib.request.urlopen(download['link'],timeout=30) as response:
+        data=response.read(5_000_001)
+    if len(data)>5_000_000 or b'-->' not in data: raise ValueError('Subtítulo descargado inválido')
+    try: text=data.decode('utf-8-sig')
+    except UnicodeDecodeError: text=data.decode('cp1252')
+    fd,temp=tempfile.mkstemp(dir=path.parent,prefix='.projektor-sub-',suffix='.tmp')
+    try:
+        with os.fdopen(fd,'w',encoding='utf-8') as output:
+            output.write(text);output.flush();os.fsync(output.fileno())
+        os.link(temp,target)
+    except FileExistsError:
+        raise ValueError('Este subtítulo ya existe; no se reemplazó.') from None
+    finally:
+        os.unlink(temp)
+    return {'message':'Subtítulo guardado. Elegilo en la pista de subtítulos al reproducir.',
+            'current':subtitle_inventory(path),'filename':path.name}

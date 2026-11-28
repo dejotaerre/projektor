@@ -80,6 +80,16 @@ A biblioteca começa vazia. Filmes, capas, credenciais e histórico não são in
 
 ![Configurações](images/settings.png)
 
+## Menu do título e legendas alternativas
+
+O menu **⋮** nas capas e fichas reúne reprodução, transmissão, visto/não visto, favoritos, identificação, informações de mídia e acesso à pasta do arquivo.
+
+Em **⋮ → Gerenciar legendas…**, veja as faixas existentes e busque outras por título ou versão. Escolha espanhol, inglês, português do Brasil ou português, compare as versões e clique em **Baixar**. **Mais resultados** carrega outra página. A busca manual funciona mesmo quando já existem legendas; confira a sincronização com seu vídeo.
+
+Cada download consome a cota do OpenSubtitles e adiciona um arquivo separado ao lado do vídeo, sem substituir os anteriores. A pasta precisa permitir gravação. Feche o diálogo e escolha a nova faixa ao reproduzir. A função busca e baixa alternativas; não edita o texto nem os tempos da legenda.
+
+![Gerenciador de legendas (interface em espanhol)](images/subtitles.png)
+
 ## Reprodução e TV
 
 Espaço/clique simples: pausar; F/F11/clique duplo: tela cheia; esquerda/direita: ±10 s; com Shift: ±30 s; cima/baixo: volume; M: silenciar; A/S: áudio/legendas; Escape: voltar.

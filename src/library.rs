@@ -659,6 +659,321 @@ fn watching_items(catalog: &Catalog, progress: &Progress) -> Vec<Item> {
     result.sort_by_key(|item| std::cmp::Reverse(progress.last_played(item)));
     result
 }
+fn menu_option(body: &gtk::Box, icon: &str, text: &str) -> gtk::Button {
+    let button = gtk::Button::new();
+    button.add_css_class("flat");
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+    row.append(&gtk::Image::from_icon_name(icon));
+    row.append(&label(text, ""));
+    button.set_child(Some(&row));
+    body.append(&button);
+    button
+}
+fn title_menu(
+    item: &Item,
+    images: &Rc<Images>,
+    nav: &adw::NavigationView,
+    play: &Play,
+    in_detail: bool,
+) -> gtk::Popover {
+    let popover = gtk::Popover::new();
+    let options = vertical(4);
+    margin(&options, 8);
+    let error = label("", "metadata");
+    error.set_wrap(true);
+    error.set_max_width_chars(36);
+    let refresh: Rc<dyn Fn()> = Rc::new(glib::clone!(
+        #[weak]
+        nav,
+        #[strong]
+        item,
+        #[strong]
+        images,
+        #[strong]
+        play,
+        move || {
+            play.refresh_cards();
+            play.changed.activate(None);
+            if in_detail {
+                nav.pop();
+                detail(&item, &images, &nav, &play);
+            }
+        }
+    ));
+    if item.playable() {
+        for (text, start) in [
+            ("Reproducir", false),
+            ("Reproducir desde el principio", true),
+        ] {
+            let button = menu_option(&options, "media-playback-start-symbolic", text);
+            button.set_sensitive(!item.unavailable);
+            button.connect_clicked(glib::clone!(
+                #[weak]
+                popover,
+                #[strong]
+                item,
+                #[strong]
+                play,
+                move |_| {
+                    popover.popdown();
+                    (play.open)(item.clone(), if start { -1.0 } else { 0.0 });
+                }
+            ));
+        }
+        if item.kind != "Audio" {
+            let cast = menu_option(
+                &options,
+                "video-display-symbolic",
+                "Transmitir a un dispositivo",
+            );
+            cast.set_sensitive(!item.unavailable);
+            cast.connect_clicked(glib::clone!(
+                #[weak]
+                popover,
+                #[weak]
+                nav,
+                #[strong]
+                item,
+                #[strong]
+                play,
+                move |_| {
+                    popover.popdown();
+                    crate::cast::show(&nav, &item, play.progress.clone(), Rc::new(|| {}));
+                }
+            ));
+        }
+        options.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        let favorite = if play.progress.borrow().favorite(item) {
+            "Quitar de favoritos"
+        } else {
+            "Añadir a favoritos"
+        };
+        for (icon, text, action) in [
+            (
+                "object-select-symbolic",
+                "Marcar como visto",
+                LibraryAction::Watched,
+            ),
+            (
+                "view-refresh-symbolic",
+                "Marcar como no visto",
+                LibraryAction::Unwatched,
+            ),
+            (
+                "emblem-favorite-symbolic",
+                favorite,
+                LibraryAction::ToggleFavorite,
+            ),
+            (
+                "list-remove-symbolic",
+                "Quitar de Seguir viendo",
+                LibraryAction::Hide,
+            ),
+        ] {
+            let button = menu_option(&options, icon, text);
+            button.connect_clicked(glib::clone!(
+                #[weak]
+                popover,
+                #[weak]
+                error,
+                #[strong]
+                item,
+                #[strong]
+                play,
+                #[strong]
+                refresh,
+                move |_| {
+                    let result = play.progress.borrow_mut().edit(&item, action);
+                    match result {
+                        Ok(()) => {
+                            popover.popdown();
+                            glib::idle_add_local_once(glib::clone!(
+                                #[strong]
+                                refresh,
+                                move || refresh()
+                            ));
+                        }
+                        Err(message) => error.set_text(&crate::i18n::text(&message)),
+                    }
+                }
+            ));
+        }
+        options.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+    }
+    if matches!(item.kind.as_str(), "Movie" | "Episode") {
+        let button = menu_option(
+            &options,
+            "media-view-subtitles-symbolic",
+            "Administrar subtítulos…",
+        );
+        button.set_sensitive(!item.unavailable);
+        button.connect_clicked(glib::clone!(
+            #[weak]
+            popover,
+            #[weak]
+            nav,
+            #[strong]
+            item,
+            #[strong]
+            refresh,
+            move |_| {
+                popover.popdown();
+                crate::subtitles::show(&nav, &item, refresh.clone());
+            }
+        ));
+    }
+    if matches!(item.kind.as_str(), "Movie" | "Series") {
+        let button = menu_option(
+            &options,
+            "edit-find-symbolic",
+            "Buscar o corregir identificación…",
+        );
+        button.connect_clicked(glib::clone!(
+            #[weak]
+            popover,
+            #[weak]
+            nav,
+            #[strong]
+            item,
+            #[strong]
+            images,
+            #[strong]
+            play,
+            move |_| {
+                popover.popdown();
+                let saved = Rc::new(glib::clone!(
+                    #[weak]
+                    nav,
+                    #[strong]
+                    images,
+                    #[strong]
+                    play,
+                    move |updated: Item| {
+                        if in_detail {
+                            nav.pop();
+                            detail(&updated, &images, &nav, &play);
+                        }
+                    }
+                ));
+                crate::metadata::identify(&nav, &item, saved);
+            }
+        ));
+    }
+    if let Some(path) = item.local_path() {
+        let open = menu_option(
+            &options,
+            "folder-open-symbolic",
+            "Abrir carpeta del archivo",
+        );
+        open.connect_clicked(glib::clone!(
+            #[weak]
+            error,
+            #[strong]
+            path,
+            move |_| {
+                if let Some(folder) = std::path::Path::new(&path).parent() {
+                    let uri = gio::File::for_path(folder).uri();
+                    if let Err(message) =
+                        gio::AppInfo::launch_default_for_uri(&uri, None::<&gio::AppLaunchContext>)
+                    {
+                        error.set_text(&message.to_string());
+                    }
+                }
+            }
+        ));
+        if item.playable() {
+            let info = menu_option(
+                &options,
+                "dialog-information-symbolic",
+                "Información multimedia",
+            );
+            info.connect_clicked(glib::clone!(
+                #[weak]
+                popover,
+                #[weak]
+                nav,
+                #[strong]
+                path,
+                move |_| {
+                    popover.popdown();
+                    let dialog = adw::Dialog::builder()
+                        .title(crate::i18n::text("Información multimedia"))
+                        .content_width(640)
+                        .content_height(500)
+                        .build();
+                    let body = vertical(12);
+                    body.append(&adw::HeaderBar::new());
+                    let text = label("Leyendo el archivo…", "");
+                    text.set_selectable(true);
+                    text.set_wrap(true);
+                    let scroll = gtk::ScrolledWindow::builder()
+                        .vexpand(true)
+                        .child(&text)
+                        .build();
+                    body.append(&scroll);
+                    dialog.set_child(Some(&body));
+                    let (tx, rx) = mpsc::channel();
+                    let path = path.clone();
+                    thread::spawn(move || {
+                        let result = crate::mpv::inspect(&path, 0, 0);
+                        let _ = tx.send(result);
+                    });
+                    glib::timeout_add_local(
+                        Duration::from_millis(100),
+                        glib::clone!(
+                            #[weak]
+                            text,
+                            #[upgrade_or]
+                            glib::ControlFlow::Break,
+                            move || {
+                                match rx.try_recv() {
+                                    Ok(Ok(state)) => {
+                                        let mut lines = vec![format!(
+                                            "{} · {:.0} min",
+                                            state.title,
+                                            state.duration / 60.0
+                                        )];
+                                        for track in state.audio.iter().chain(&state.subtitles) {
+                                            lines.push(track.detail.clone());
+                                        }
+                                        text.set_text(&lines.join("\n"));
+                                        glib::ControlFlow::Break
+                                    }
+                                    Ok(Err(error)) => {
+                                        text.set_text(&crate::i18n::text(&error));
+                                        glib::ControlFlow::Break
+                                    }
+                                    Err(mpsc::TryRecvError::Empty) => glib::ControlFlow::Continue,
+                                    Err(_) => glib::ControlFlow::Break,
+                                }
+                            }
+                        ),
+                    );
+                    dialog.present(Some(&nav));
+                }
+            ));
+        }
+    }
+    if item.metadata_provider == "TMDB"
+        && item.metadata_url.starts_with("https://www.themoviedb.org/")
+    {
+        options.append(&gtk::LinkButton::with_label(
+            &item.metadata_url,
+            &crate::i18n::text("Metadatos e imágenes: TMDB"),
+        ));
+    }
+    options.append(&error);
+    let scroll = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .max_content_height(600)
+        .min_content_width(290)
+        .propagate_natural_height(true)
+        .child(&options)
+        .build();
+    popover.set_child(Some(&scroll));
+    popover
+}
+
 fn card_priority(
     item: &Item,
     images: &Rc<Images>,
@@ -873,72 +1188,7 @@ fn card_layout(
             .build();
         menu.add_css_class("poster-menu");
         menu.set_sensitive(item.local_path().is_some());
-        let popover = gtk::Popover::new();
-        let options = vertical(4);
-        margin(&options, 6);
-        let error = label("", "metadata");
-        error.set_max_width_chars(32);
-        for (text, action) in [
-            ("Marcar como visto", LibraryAction::Watched),
-            ("Marcar como no visto", LibraryAction::Unwatched),
-            ("Quitar de Seguir viendo", LibraryAction::Hide),
-        ] {
-            let option = gtk::Button::with_label(&crate::i18n::text(text));
-            option.add_css_class("flat");
-            if item.playable() {
-                options.append(&option);
-            }
-            option.connect_clicked(glib::clone!(
-                #[strong]
-                play,
-                #[strong]
-                item,
-                #[weak]
-                popover,
-                #[weak]
-                error,
-                move |_| {
-                    let result = play.progress.borrow_mut().edit(&item, action);
-                    match result {
-                        Ok(()) => {
-                            popover.popdown();
-                            // El menú debe terminar de cerrar antes de retirar su tarjeta de la fila.
-                            glib::idle_add_local_once(glib::clone!(
-                                #[strong]
-                                play,
-                                move || {
-                                    play.refresh_cards();
-                                    play.changed.activate(None);
-                                }
-                            ));
-                        }
-                        Err(message) => error.set_text(&crate::i18n::text(&format!(
-                            "No se pudo guardar: {message}"
-                        ))),
-                    }
-                }
-            ));
-        }
-        if item.kind == "Movie" || item.kind == "Series" {
-            let identify =
-                gtk::Button::with_label(&crate::i18n::text("Buscar o corregir identificación…"));
-            identify.add_css_class("flat");
-            options.append(&identify);
-            identify.connect_clicked(glib::clone!(
-                #[weak]
-                popover,
-                #[weak]
-                nav,
-                #[strong]
-                item,
-                move |_| {
-                    popover.popdown();
-                    crate::metadata::identify(&nav, &item, Rc::new(|_| {}));
-                }
-            ));
-        }
-        options.append(&error);
-        popover.set_child(Some(&options));
+        let popover = title_menu(item, images, nav, play, false);
         menu.set_popover(Some(&popover));
         card.add_overlay(&menu);
     }
@@ -1416,7 +1666,7 @@ fn detail_tracks(item: &Item, play: &Play) -> gtk::Box {
     body
 }
 
-fn detail_actions(item: &Item, play: &Play, management: &gtk::Box) -> gtk::Box {
+fn detail_actions(item: &Item, play: &Play, management: &gtk::Popover) -> gtk::Box {
     let body = vertical(12);
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     let title = vertical(4);
@@ -1544,9 +1794,7 @@ fn detail_actions(item: &Item, play: &Play, management: &gtk::Box) -> gtk::Box {
         .icon_name("view-more-symbolic")
         .tooltip_text(crate::i18n::text("Más opciones"))
         .build();
-    let popover = gtk::Popover::new();
-    popover.set_child(Some(management));
-    menu.set_popover(Some(&popover));
+    menu.set_popover(Some(management));
     row.append(&menu);
     let mut child = row.first_child();
     while let Some(widget) = child {
@@ -1810,48 +2058,7 @@ fn detail(item: &Item, images: &Rc<Images>, nav: &adw::NavigationView, play: &Pl
     let information = vertical(20);
     margin(&information, 36);
     information.set_margin_top(190);
-    let management = vertical(8);
-    if item.kind == "Movie" || item.kind == "Series" {
-        let identify =
-            gtk::Button::with_label(&crate::i18n::text("Buscar o corregir identificación…"));
-        identify.set_halign(gtk::Align::Start);
-        management.append(&identify);
-        identify.connect_clicked(glib::clone!(
-            #[weak]
-            nav,
-            #[strong]
-            item,
-            #[strong]
-            images,
-            #[strong]
-            play,
-            move |_| {
-                let saved = Rc::new(glib::clone!(
-                    #[weak]
-                    nav,
-                    #[strong]
-                    images,
-                    #[strong]
-                    play,
-                    move |updated: Item| {
-                        nav.pop();
-                        detail(&updated, &images, &nav, &play);
-                    }
-                ));
-                crate::metadata::identify(&nav, &item, saved);
-            }
-        ));
-    }
-    if item.metadata_provider == "TMDB"
-        && item.metadata_url.starts_with("https://www.themoviedb.org/")
-    {
-        let source = gtk::LinkButton::with_label(
-            &item.metadata_url,
-            &crate::i18n::text("Metadatos e imágenes: TMDB"),
-        );
-        source.set_halign(gtk::Align::Start);
-        management.append(&source);
-    }
+    let management = title_menu(item, images, nav, play, true);
     let summary = gtk::Box::new(gtk::Orientation::Horizontal, 28);
     summary.set_valign(gtk::Align::Start);
     let poster = images.picture(item, false, 280, 420, true);
@@ -3001,6 +3208,9 @@ pub fn build(
                         return glib::ControlFlow::Continue;
                     };
                     detail(&item, &images, &nav, &play);
+                    if std::env::var_os("PROJEKTOR_SUBTITLES_PREVIEW").is_some() {
+                        crate::subtitles::show(&nav, &item, Rc::new(|| {}));
+                    }
                     if std::env::var_os("PROJEKTOR_CAST_PREVIEW").is_some() {
                         let mut cast_item = item.clone();
                         if let Ok(path) = std::env::var("PROJEKTOR_CAST_UI_TEST") {

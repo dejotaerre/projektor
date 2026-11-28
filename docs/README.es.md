@@ -82,6 +82,16 @@ El catálogo comienza vacío. No se incluyen películas, carátulas, claves ni h
 
 ![Configuración](images/settings.png)
 
+## Menú del título y subtítulos alternativos
+
+El menú **⋮**, tanto en la carátula como en la ficha, reúne reproducción, transmisión, visto/no visto, favoritos, identificación, información multimedia y acceso a la carpeta del archivo.
+
+En **⋮ → Administrar subtítulos…** podés ver los existentes y buscar otros por título o versión. Elegí español, inglés, portugués de Brasil o portugués, compará las versiones y pulsá **Descargar**. **Más resultados** carga otra página. La búsqueda manual funciona aunque ya tengas subtítulos; debés comprobar que la versión elegida sincroniza con tu video.
+
+Cada descarga usa el cupo de OpenSubtitles y añade un archivo separado junto al video, sin reemplazar los anteriores. La carpeta debe permitir escritura. Cerrá el diálogo y elegí la pista nueva al reproducir. Esta función busca y descarga alternativas; no edita el texto ni los tiempos del subtítulo.
+
+![Administrador de subtítulos](images/subtitles.png)
+
 ## Reproducción y TV
 
 Espacio/clic simple: pausa; F/F11/doble clic: pantalla completa; flechas izquierda/derecha: ±10 s; con Shift: ±30 s; arriba/abajo: volumen; M: silencio; A/S: cambiar audio/subtítulos; Escape: volver.

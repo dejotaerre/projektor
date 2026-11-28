@@ -119,6 +119,16 @@ During playback, move the pointer to reveal the controls and use the **Cast icon
 
 Controls disappear after inactivity; the OSD shows playback changes. The language setting applies to open windows when you save, without restarting playback.
 
+## Title menu and alternative subtitles
+
+The **⋮** menu on posters and detail pages groups playback, casting, watched status, favorites, identification, media information and opening the file folder.
+
+Choose **⋮ → Manage subtitles…** to list existing tracks and search OpenSubtitles by title or release name. Choose Spanish, English, Brazilian Portuguese or Portuguese, compare releases and select **Download**. More results loads the next page. Manual searches can find alternatives even when a subtitle already exists; unlike automatic exact-match downloads, synchronization must be checked by watching.
+
+Each download uses the provider's quota and saves a separate subtitle file beside the video, without overwriting existing subtitles. The media folder must be writable. Close the dialog and select the new track when playing. This is a subtitle search/download manager, not an editor for subtitle text or timing.
+
+![Subtitle manager (Spanish interface)](docs/images/subtitles.png)
+
 ## Casting and background playback
 
 The PC serves a temporary HTTP media URL on the local network (TCP **8765**). The Chromecast fetches video from the PC; this is not desktop mirroring and does not use Jellyfin. Compatible files are served directly; other supported files are converted by FFmpeg for the receiver. Text subtitles are converted to WebVTT; image subtitles and ASS styling are not supported by this Cast path.
