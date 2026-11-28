@@ -662,9 +662,43 @@ fn watching_items(catalog: &Catalog, progress: &Progress) -> Vec<Item> {
 fn menu_option(body: &gtk::Box, icon: &str, text: &str) -> gtk::Button {
     let button = gtk::Button::new();
     button.add_css_class("flat");
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-    row.append(&gtk::Image::from_icon_name(icon));
-    row.append(&label(text, ""));
+    button.add_css_class("title-menu-item");
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
+    let artwork = match icon {
+        "emblem-favorite-symbolic" => {
+            Some(r##"<path fill="#eeeeef" d="M12 21 3 12C-3 5 6-2 12 5c6-7 15 0 9 7Z"/>"##)
+        }
+        "dialog-information-symbolic" => Some(
+            r##"<circle cx="12" cy="12" r="9" fill="none" stroke="#eeeeef" stroke-width="2"/><path d="M12 11v6" stroke="#eeeeef" stroke-width="2"/><circle cx="12" cy="7" r="1.3" fill="#eeeeef"/>"##,
+        ),
+        "media-view-subtitles-symbolic" => Some(
+            r##"<rect x="2" y="4" width="20" height="16" rx="2" fill="none" stroke="#eeeeef" stroke-width="2"/><path d="M10 9H6v6h4m8-6h-4v6h4" fill="none" stroke="#eeeeef" stroke-width="2"/>"##,
+        ),
+        _ => None,
+    };
+    let image = if let Some(artwork) = artwork {
+        let svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">{artwork}</svg>"##
+        );
+        let pixbuf =
+            gtk::gdk_pixbuf::Pixbuf::from_read(std::io::Cursor::new(svg.into_bytes())).unwrap();
+        gtk::Image::from_paintable(Some(&gtk::gdk::Texture::for_pixbuf(&pixbuf)))
+    } else {
+        gtk::Image::from_icon_name(icon)
+    };
+    image.set_pixel_size(18);
+    image.set_size_request(20, 20);
+    row.append(&image);
+    let display = match text {
+        "Buscar o corregir identificación…" => "Identificar",
+        "Administrar subtítulos…" => "Administrar subtítulos",
+        _ => text,
+    };
+    let text_label = gtk::Label::new(Some(&crate::i18n::text(display)));
+    text_label.set_xalign(0.0);
+    text_label.set_hexpand(true);
+    row.append(&text_label);
+    button.set_tooltip_text(Some(&crate::i18n::text(text)));
     button.set_child(Some(&row));
     body.append(&button);
     button
@@ -677,10 +711,17 @@ fn title_menu(
     in_detail: bool,
 ) -> gtk::Popover {
     let popover = gtk::Popover::new();
-    let options = vertical(4);
-    margin(&options, 8);
+    popover.add_css_class("title-menu");
+    popover.set_has_arrow(false);
+    let options = vertical(0);
+    options.set_margin_top(6);
+    options.set_margin_bottom(6);
     let error = label("", "metadata");
     error.set_wrap(true);
+    error.set_visible(false);
+    error.set_margin_start(18);
+    error.set_margin_end(18);
+    error.connect_label_notify(|label| label.set_visible(!label.text().is_empty()));
     error.set_max_width_chars(36);
     let refresh: Rc<dyn Fn()> = Rc::new(glib::clone!(
         #[weak]
@@ -957,20 +998,41 @@ fn title_menu(
     if item.metadata_provider == "TMDB"
         && item.metadata_url.starts_with("https://www.themoviedb.org/")
     {
-        options.append(&gtk::LinkButton::with_label(
-            &item.metadata_url,
-            &crate::i18n::text("Metadatos e imágenes: TMDB"),
+        let source = menu_option(&options, "adw-external-link-symbolic", "Ver en TMDB");
+        source.connect_clicked(glib::clone!(
+            #[strong]
+            item,
+            #[weak]
+            error,
+            move |_| {
+                if let Err(message) = gio::AppInfo::launch_default_for_uri(
+                    &item.metadata_url,
+                    None::<&gio::AppLaunchContext>,
+                ) {
+                    error.set_text(&message.to_string());
+                }
+            }
         ));
     }
     options.append(&error);
     let scroll = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
-        .max_content_height(600)
-        .min_content_width(290)
+        .max_content_height(660)
+        .min_content_width(330)
         .propagate_natural_height(true)
         .child(&options)
         .build();
     popover.set_child(Some(&scroll));
+    if in_detail && std::env::var_os("PROJEKTOR_MENU_PREVIEW").is_some() {
+        glib::timeout_add_local_once(
+            Duration::from_secs(2),
+            glib::clone!(
+                #[weak]
+                popover,
+                move || popover.popup()
+            ),
+        );
+    }
     popover
 }
 
