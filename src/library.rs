@@ -158,7 +158,7 @@ impl Item {
         bits.join("  ·  ")
     }
 }
-#[derive(Clone, Default, Deserialize)]
+#[derive(Clone, Default, Deserialize, PartialEq)]
 pub struct Catalog {
     pub items: Vec<Item>,
     #[serde(default)]
@@ -170,6 +170,62 @@ pub struct Catalog {
 }
 fn query(parent: Option<&str>) -> Result<Catalog, String> {
     crate::catalog::query(parent)
+}
+#[derive(Clone)]
+struct DecodedImage {
+    pixels: glib::Bytes,
+    width: i32,
+    height: i32,
+    stride: usize,
+    alpha: bool,
+}
+impl DecodedImage {
+    fn from_pixbuf(image: &gtk::gdk_pixbuf::Pixbuf) -> Self {
+        Self {
+            pixels: image.read_pixel_bytes(),
+            width: image.width(),
+            height: image.height(),
+            stride: image.rowstride() as usize,
+            alpha: image.has_alpha(),
+        }
+    }
+    fn texture(&self) -> gdk::Texture {
+        gdk::MemoryTexture::new(
+            self.width,
+            self.height,
+            if self.alpha {
+                gdk::MemoryFormat::R8g8b8a8
+            } else {
+                gdk::MemoryFormat::R8g8b8
+            },
+            &self.pixels,
+            self.stride,
+        )
+        .upcast()
+    }
+}
+#[derive(Clone)]
+struct PreparedImage {
+    image: DecodedImage,
+    background: Option<DecodedImage>,
+}
+impl PreparedImage {
+    fn load(path: &std::path::Path, thumbnail: bool) -> Option<Self> {
+        let (width, height) = if thumbnail { (360, 540) } else { (1920, 1080) };
+        let image = gtk::gdk_pixbuf::Pixbuf::from_file_at_scale(path, width, height, true).ok()?;
+        // La extensión suave se prepara una vez, fuera del hilo de la interfaz.
+        let background = if thumbnail {
+            None
+        } else {
+            image
+                .scale_simple(48, 27, gtk::gdk_pixbuf::InterpType::Bilinear)
+                .map(|small| DecodedImage::from_pixbuf(&small))
+        };
+        Some(Self {
+            image: DecodedImage::from_pixbuf(&image),
+            background,
+        })
+    }
 }
 struct ImageJob {
     thumbnail: bool,
@@ -191,8 +247,8 @@ impl Images {
         let rx = Arc::new(Mutex::new(rx));
         let (priority_tx, priority_rx) = mpsc::channel::<ImageJob>();
         let priority_rx = Arc::new(Mutex::new(priority_rx));
-        let cache = Arc::new(Mutex::new(HashMap::<(PathBuf, bool), Vec<u8>>::new()));
-        let (finished, results) = mpsc::channel::<(u64, Vec<u8>)>();
+        let cache = Arc::new(Mutex::new(HashMap::<(PathBuf, bool), PreparedImage>::new()));
+        let (finished, results) = mpsc::channel::<(u64, Option<PreparedImage>)>();
         for rx in [
             rx.clone(),
             rx.clone(),
@@ -213,22 +269,16 @@ impl Images {
                         .unwrap()
                         .get(&(job.path.clone(), job.thumbnail))
                         .cloned();
-                    let bytes = if let Some(bytes) = cached {
-                        bytes
-                    } else if job.thumbnail {
-                        gtk::gdk_pixbuf::Pixbuf::from_file_at_scale(&job.path, 360, 540, true)
-                            .and_then(|image| image.save_to_bufferv("png", &[("compression", "1")]))
-                            .unwrap_or_default()
-                    } else {
-                        std::fs::read(&job.path).unwrap_or_default()
-                    };
-                    if !bytes.is_empty() {
-                        cache
-                            .lock()
-                            .unwrap()
-                            .insert((job.path, job.thumbnail), bytes.clone());
+                    let prepared = cached.or_else(|| PreparedImage::load(&job.path, job.thumbnail));
+                    if let Some(image) = &prepared {
+                        let mut cache = cache.lock().unwrap();
+                        // Limita la memoria de imágenes decodificadas en bibliotecas grandes.
+                        if cache.len() >= 64 {
+                            cache.clear();
+                        }
+                        cache.insert((job.path, job.thumbnail), image.clone());
                     }
-                    let _ = finished.send((job.key, bytes));
+                    let _ = finished.send((job.key, prepared));
                 }
             });
         }
@@ -244,25 +294,31 @@ impl Images {
             let Some(images) = weak.upgrade() else {
                 return glib::ControlFlow::Break;
             };
-            for (key, bytes) in results.try_iter() {
+            let started = std::time::Instant::now();
+            for (key, prepared) in results.try_iter() {
                 if let Some(picture) = images
                     .pending
                     .borrow_mut()
                     .remove(&key)
                     .and_then(|w| w.upgrade())
-                    && let Ok(texture) = gdk::Texture::from_bytes(&glib::Bytes::from_owned(bytes))
+                    && let Some(prepared) = prepared
                 {
+                    let texture = prepared.image.texture();
                     if picture.has_css_class("resume-art") && texture.width() < texture.height() {
                         picture.set_content_fit(gtk::ContentFit::Contain);
                     }
                     if picture.has_css_class("top-backdrop") {
                         picture.set_paintable(Some(&crate::backdrop::TopBackdrop::new(
                             texture,
+                            prepared.background.as_ref().map(DecodedImage::texture),
                             picture.has_css_class("featured-backdrop"),
                         )));
                     } else {
                         picture.set_paintable(Some(&texture));
                     }
+                }
+                if started.elapsed() >= Duration::from_millis(8) {
+                    break;
                 }
             }
             glib::ControlFlow::Continue
@@ -480,20 +536,57 @@ fn featured_candidates(items: &[Item], seed: u64) -> Vec<Item> {
     movies
 }
 
-fn featured(items: &[Item], images: &Rc<Images>, play: &Play) -> gtk::Stack {
+fn featured(items: &[Item], images: &Rc<Images>, play: &Play) -> gtk::Overlay {
+    let frame = gtk::Overlay::new();
+    let geometry = gtk::DrawingArea::new();
+    geometry.set_height_request(380);
+    frame.set_child(Some(&geometry));
+    frame.set_overflow(gtk::Overflow::Hidden);
     let stack = gtk::Stack::new();
+    stack.set_halign(gtk::Align::Fill);
+    stack.set_valign(gtk::Align::Fill);
+    frame.add_overlay(&stack);
+    frame.set_measure_overlay(&stack, false);
     stack.set_transition_type(gtk::StackTransitionType::Crossfade);
     stack.set_transition_duration(550);
-    // El tamaño pertenece al contenedor persistente, no a cada película entrante.
-    stack.set_height_request(380);
+    // Solo esta superficie determina la altura; las imágenes no participan en la medición.
     stack.set_vhomogeneous(true);
     stack.set_overflow(gtk::Overflow::Hidden);
+    if std::env::var_os("PROJEKTOR_FEATURED_TEST").is_some() {
+        let mut previous = std::time::Instant::now();
+        let mut report = previous;
+        let mut longest = Duration::ZERO;
+        glib::timeout_add_local(
+            Duration::from_millis(16),
+            glib::clone!(
+                #[weak]
+                frame,
+                #[upgrade_or]
+                glib::ControlFlow::Break,
+                move || {
+                    let now = std::time::Instant::now();
+                    longest = longest.max(now.duration_since(previous));
+                    previous = now;
+                    if now.duration_since(report) >= Duration::from_secs(1) {
+                        eprintln!(
+                            "FEATURED_TEST event-loop max_ms={} mapped={}",
+                            longest.as_millis(),
+                            frame.is_mapped()
+                        );
+                        longest = Duration::ZERO;
+                        report = now;
+                    }
+                    glib::ControlFlow::Continue
+                }
+            ),
+        );
+    }
     let last_width = Cell::new(0);
     let last_geometry = Cell::new((0, 0));
-    stack.add_tick_callback(move |widget, _| {
+    frame.add_tick_callback(move |widget, _| {
         let width = widget.width();
         if width > 0 && last_width.replace(width) != width {
-            widget.set_height_request((width * 34 / 100).clamp(380, 640));
+            geometry.set_height_request((width * 34 / 100).clamp(380, 640));
         }
         if std::env::var_os("PROJEKTOR_FEATURED_TEST").is_some() {
             let geometry = (width, widget.height());
@@ -507,19 +600,16 @@ fn featured(items: &[Item], images: &Rc<Images>, play: &Play) -> gtk::Stack {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos() as u64;
-    let mut choices = featured_candidates(items, seed);
-    if let Ok(name) = std::env::var("PROJEKTOR_FEATURED_PREVIEW") {
-        choices.sort_by_key(|item| item.name != name);
-    }
+    let choices = featured_candidates(items, seed);
     if choices.is_empty() {
-        return stack;
+        return frame;
     }
     stack.add_named(
         &hero(&choices[0], images, play, false),
         Some(&choices[0].id),
     );
     if choices.len() == 1 {
-        return stack;
+        return frame;
     }
     let index = Rc::new(Cell::new(0usize));
     let advance: Rc<dyn Fn()> = Rc::new(glib::clone!(
@@ -602,7 +692,7 @@ fn featured(items: &[Item], images: &Rc<Images>, play: &Play) -> gtk::Stack {
             }
         ),
     );
-    stack
+    frame
 }
 
 fn watching_progress(item: &Item) -> Option<(f64, String)> {
@@ -1287,7 +1377,7 @@ fn card_layout(
     card
 }
 
-fn genre_names(item: &Item) -> Vec<&str> {
+pub(crate) fn genre_names(item: &Item) -> Vec<&str> {
     let mut names = Vec::new();
     for genre in &item.genres {
         let normalized: &[&str] = match genre.as_str() {
@@ -1588,13 +1678,15 @@ fn detail_tracks(item: &Item, play: &Play) -> gtk::Box {
     let body = vertical(8);
     body.set_halign(gtk::Align::Start);
     body.set_size_request(640, -1);
-    let video = item
+    if let Some(video) = item
         .media_streams
         .iter()
         .find(|s| s["Type"] == "Video")
         .map(stream_description)
-        .unwrap_or_else(|| "Información no disponible".into());
-    body.append(&detail_fact("Vídeo", &video));
+        .filter(|description| !description.trim().is_empty())
+    {
+        body.append(&detail_fact("Vídeo", &video));
+    }
     let audio = crate::i18n::dropdown(&["Leyendo pistas…"]);
     let subtitles = crate::i18n::dropdown(&["Leyendo pistas…"]);
     for (name, dropdown) in [("Audio", &audio), ("Subtítulos", &subtitles)] {
@@ -1613,6 +1705,29 @@ fn detail_tracks(item: &Item, play: &Play) -> gtk::Box {
         status.set_text(&crate::i18n::text("Archivo no disponible"));
         return body;
     };
+    let elevation_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    let elevation_label = label("Elevación de subtítulos", "detail-fact-heading");
+    elevation_row.append(&elevation_label);
+    let elevation = gtk::SpinButton::with_range(0.0, 50.0, 1.0);
+    elevation.set_value(100.0 - play.preferences.borrow().for_title(&path).subtitle_position);
+    elevation.set_tooltip_text(Some(&crate::i18n::text("Elevación (0 = abajo)")));
+    elevation_row.append(&elevation);
+    let save_elevation = gtk::Button::with_label(&crate::i18n::text("Guardar para este título"));
+    elevation_row.append(&save_elevation);
+    save_elevation.connect_clicked(glib::clone!(
+        #[weak] elevation,
+        #[weak] status,
+        #[strong] path,
+        #[strong] play,
+        move |_| {
+            match play.preferences.borrow_mut().remember_subtitle_elevation(&path, elevation.value()) {
+                Ok(()) => status.set_text(&crate::i18n::text("Elevación guardada para este título. Se usará en la PC y al iniciar la transmisión.")),
+                Err(error) => status.set_text(&crate::i18n::text(&error)),
+            }
+        }
+    ));
+    body.append(&elevation_row);
+    body.append(&crate::profiles::title_selectors(&path));
     let settings = play.preferences.borrow().for_title(&path);
     let (tx, rx) = mpsc::channel();
     let file = path.clone();
@@ -1772,13 +1887,13 @@ fn detail_actions(item: &Item, play: &Play, management: &gtk::Popover) -> gtk::B
         let star = label("★", "detail-rating");
         star.add_css_class("rating-star");
         badge.append(&star);
-        badge.append(&label(&format!("{rating:.1}/10"), "detail-rating"));
+        badge.append(&label(&format!("{rating:.1}"), "detail-rating"));
         metadata_row.append(&badge);
     }
     for source in ["IMDb", "Rotten Tomatoes"] {
         if let Some(rating) = item.source_ratings.get(source) {
             if source == "IMDb" {
-                let badge = label(&format!("IMDb {rating:.1}/10"), "detail-rating");
+                let badge = label(&format!("IMDb {rating:.1}"), "detail-rating");
                 badge.add_css_class("rating-imdb");
                 metadata_row.append(&badge);
             } else {
@@ -2048,7 +2163,7 @@ fn person_detail(item: &Item, images: &Rc<Images>, nav: &adw::NavigationView, pl
                     serde_json::from_value(value["items"].clone()).unwrap_or_default();
                 movies.append(&label(
                     &format!(
-                        "{} · {} películas",
+                        "{} · {} títulos",
                         if is_director {
                             "Dirigidas · En tu biblioteca"
                         } else {
@@ -2060,7 +2175,7 @@ fn person_detail(item: &Item, images: &Rc<Images>, nav: &adw::NavigationView, pl
                 ));
                 if items.is_empty() {
                     movies.append(&label(
-                        "No hay películas con esta participación en tu biblioteca.",
+                        "No hay películas ni series con esta participación en tu biblioteca.",
                         "metadata",
                     ));
                 } else {
@@ -2839,69 +2954,59 @@ pub fn build(
                 if let Some(parent) = resume_slot.parent().and_downcast::<gtk::Box>() {
                     parent.remove(&resume_slot);
                 }
-                body.append(&resume_slot);
                 update_resume();
-                let latest = latest_movies(&c.items);
-                body.append(&shelf("Últimas novedades", &latest, &images, &nav, &play));
-                for (heading, kind) in [("Sagas", "BoxSet"), ("Series", "Series")] {
-                    let items: Vec<_> = c
-                        .items
-                        .iter()
-                        .filter(|i| i.kind == kind && i.media_category != "MusicVideo")
-                        .cloned()
-                        .collect();
-                    if !items.is_empty() {
-                        body.append(&shelf(heading, &items, &images, &nav, &play));
-                    }
-                }
-                let mut music_videos: Vec<_> = c
-                    .items
-                    .iter()
-                    .filter(|i| i.media_category == "MusicVideo")
-                    .cloned()
-                    .collect();
-                music_videos.sort_by_key(|i| (i.kind != "BoxSet", i.name.to_lowercase()));
-                if !music_videos.is_empty() {
-                    body.append(&shelf(
-                        "Videos musicales",
-                        &music_videos,
-                        &images,
-                        &nav,
-                        &play,
-                    ));
-                }
-                let mut genres = std::collections::BTreeMap::<String, Vec<Item>>::new();
-                for item in c
-                    .items
-                    .iter()
-                    .filter(|i| i.kind == "Movie" || i.kind == "Series")
+                for carousel in crate::home_layout::configured(&c.items)
+                    .into_iter()
+                    .filter(|r| r.enabled)
                 {
-                    for genre in genre_names(item) {
-                        genres
-                            .entry(genre.to_owned())
-                            .or_default()
-                            .push(item.clone());
+                    if carousel.key == "watching" {
+                        body.append(&resume_slot);
+                        continue;
                     }
-                }
-                for genre in [
-                    "Acción",
-                    "Comedia y humor",
-                    "Aventura",
-                    "Ciencia ficción",
-                    "Terror",
-                    "Drama",
-                    "Suspense",
-                    "Animación",
-                ] {
-                    if let Some(items) = genres.remove(genre) {
-                        body.append(&shelf(genre, &items, &images, &nav, &play));
+                    let mut items: Vec<Item> = match carousel.key.as_str() {
+                        "latest" => latest_movies(&c.items),
+                        "next" => c.next_up.clone(),
+                        "sagas" => c
+                            .items
+                            .iter()
+                            .filter(|i| i.kind == "BoxSet" && i.media_category != "MusicVideo")
+                            .cloned()
+                            .collect(),
+                        "series" => c
+                            .items
+                            .iter()
+                            .filter(|i| i.kind == "Series")
+                            .cloned()
+                            .collect(),
+                        "musicvideos" => c
+                            .items
+                            .iter()
+                            .filter(|i| i.media_category == "MusicVideo")
+                            .cloned()
+                            .collect(),
+                        "favorites" => c
+                            .items
+                            .iter()
+                            .filter(|i| play.progress.borrow().favorite(i))
+                            .cloned()
+                            .collect(),
+                        key => key.strip_prefix("genre:").map_or_else(Vec::new, |genre| {
+                            c.items
+                                .iter()
+                                .filter(|i| {
+                                    matches!(i.kind.as_str(), "Movie" | "Series")
+                                        && genre_names(i).contains(&genre)
+                                })
+                                .cloned()
+                                .collect()
+                        }),
+                    };
+                    if carousel.key == "musicvideos" {
+                        items.sort_by_key(|i| (i.kind != "BoxSet", i.name.to_lowercase()));
                     }
-                }
-                for (genre, items) in genres {
-                    body.append(&shelf(&genre, &items, &images, &nav, &play));
-                }
-                if !c.next_up.is_empty() {
-                    body.append(&shelf("A continuación", &c.next_up, &images, &nav, &play));
+                    if !items.is_empty() {
+                        body.append(&shelf(&carousel.title, &items, &images, &nav, &play));
+                    }
                 }
             } else {
                 let mut items: Vec<_> = c
@@ -3113,7 +3218,13 @@ pub fn build(
             rebuild();
         }
     ));
+    let applied_view_revision = Rc::new(Cell::new(crate::catalog::view_revision()));
+    let refreshing = Rc::new(Cell::new(false));
     let refresh: Rc<dyn Fn()> = Rc::new(glib::clone!(
+        #[strong]
+        applied_view_revision,
+        #[strong]
+        refreshing,
         #[weak]
         state_label,
         #[weak]
@@ -3127,7 +3238,13 @@ pub fn build(
         #[strong]
         rebuild,
         move || {
-            state_label.set_text(&crate::i18n::text("Leyendo biblioteca local…"));
+            if refreshing.replace(true) {
+                return;
+            }
+            let requested_view_revision = crate::catalog::view_revision();
+            if catalog.borrow().is_none() {
+                state_label.set_text(&crate::i18n::text("Leyendo biblioteca local…"));
+            }
             retry.set_visible(false);
             let (tx, rx) = mpsc::channel();
             thread::spawn(move || {
@@ -3136,6 +3253,10 @@ pub fn build(
             glib::timeout_add_local(
                 Duration::from_millis(100),
                 glib::clone!(
+                    #[strong]
+                    refreshing,
+                    #[strong]
+                    applied_view_revision,
                     #[weak]
                     state_label,
                     #[weak]
@@ -3152,8 +3273,18 @@ pub fn build(
                     glib::ControlFlow::Break,
                     move || {
                         if let Ok(result) = rx.try_recv() {
+                            refreshing.set(false);
                             match result {
                                 Ok(c) => {
+                                    if catalog.borrow().as_ref() == Some(&c)
+                                        && applied_view_revision.get() == requested_view_revision
+                                    {
+                                        eprintln!(
+                                            "Biblioteca sin cambios: se conserva la interfaz"
+                                        );
+                                        return glib::ControlFlow::Break;
+                                    }
+                                    applied_view_revision.set(requested_view_revision);
                                     for item in c.items.iter().chain(&c.resume).chain(&c.next_up) {
                                         progress.borrow_mut().register_existing_item(item);
                                     }
@@ -3229,6 +3360,25 @@ pub fn build(
         move |_| refresh()
     ));
     refresh();
+    if std::env::var_os("PROJEKTOR_REFRESH_TEST").is_some() {
+        glib::timeout_add_local(
+            Duration::from_secs(3),
+            glib::clone!(
+                #[weak]
+                root,
+                #[strong]
+                refresh,
+                #[upgrade_or]
+                glib::ControlFlow::Break,
+                move || {
+                    if root.is_mapped() {
+                        refresh();
+                    }
+                    glib::ControlFlow::Continue
+                }
+            ),
+        );
+    }
     if let Ok(tab) = std::env::var("PROJEKTOR_TAB_PREVIEW")
         && let Some(index) = tabs.iter().position(|name| *name == tab)
     {
@@ -3620,8 +3770,8 @@ pub fn build(
                                                 .unwrap()
                                                 .render_texture(&node, None)
                                                 .save_to_png(
-                                                    glib::user_cache_dir()
-                                                        .join("projektor-menu-detail-test.png"),
+                                                    std::env::temp_dir()
+                                                        .join("projektor-menu-detalle.png"),
                                                 )
                                                 .unwrap();
                                         }
@@ -3824,7 +3974,7 @@ mod tests {
             id: "movie".into(),
             name: "Película".into(),
             kind: "Movie".into(),
-            path: "/media/library/movie.mkv".into(),
+            path: "/mnt/toshiba/movie.mkv".into(),
             run_time_ticks: Some(72_000_000_000.0),
             user_data: UserData {
                 playback_position_ticks: 60_000_000.0,
@@ -3837,7 +3987,7 @@ mod tests {
             name: "Capítulo".into(),
             kind: "Episode".into(),
             series_name: "Serie".into(),
-            path: "/media/library/episode.mkv".into(),
+            path: "/mnt/toshiba/episode.mkv".into(),
             ..Default::default()
         };
         let catalog = Catalog {
@@ -3885,7 +4035,7 @@ mod tests {
         let item = Item {
             id: "one".into(),
             kind: "Episode".into(),
-            path: "/media/library/episode.mkv".into(),
+            path: "/mnt/toshiba/episode.mkv".into(),
             run_time_ticks: Some(20_000_000_000.0),
             user_data: UserData {
                 playback_position_ticks: 6_000_000_000.0,
@@ -3915,31 +4065,19 @@ mod tests {
         assert!(watching_items(&c, &p).is_empty());
     }
     #[test]
-    fn preserves_absolute_paths_without_machine_specific_mapping() {
-        let i = Item {
-            path: "/media/library2/videos2/Peliculas2/A.mkv".into(),
+    fn accepts_absolute_paths_without_machine_specific_remapping() {
+        let item = Item {
+            path: "/media/movies/example.mkv".into(),
             ..Default::default()
         };
         assert_eq!(
-            i.local_path().unwrap(),
-            "/media/library2/videos2/Peliculas2/A.mkv"
+            item.local_path().as_deref(),
+            Some("/media/movies/example.mkv")
         );
-        assert_eq!(
-            Item {
-                path: "/home/example/Videos/file.mkv".into(),
-                ..Default::default()
-            }
-            .local_path()
-            .as_deref(),
-            Some("/home/example/Videos/file.mkv")
-        );
-        assert!(
-            Item {
-                path: "https://example.com/video".into(),
-                ..Default::default()
-            }
-            .local_path()
-            .is_none()
-        );
+        let remote = Item {
+            path: "https://example.com/video".into(),
+            ..Default::default()
+        };
+        assert!(remote.local_path().is_none());
     }
 }

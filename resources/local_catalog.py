@@ -314,6 +314,9 @@ def query(db, parent=None):
     cache=Path(os.environ.get('XDG_DATA_HOME',str(Path.home()/'.local/share')))/'projektor/english-titles.json'
     try: titles=json.loads(cache.read_text())
     except (OSError,ValueError): titles={}
+    try: title_overrides=json.loads((config.parent/'title-overrides.json').read_text())
+    except (OSError,ValueError): title_overrides={}
+    if not isinstance(title_overrides,dict): title_overrides={}
     for item in items:
         if item.get('Type') not in ('Movie','Series'):continue
         if item.get('MediaCategory')=='MusicVideo':continue
@@ -324,6 +327,9 @@ def query(db, parent=None):
         item['EnglishTitle']=english
         if language==0:item['Name']=english or item.get('OriginalTitle') or item['Name']
         elif language==2:item['Name']=item.get('OriginalTitle') or item['Name']
+        # Las excepciones explícitas prevalecen sobre el idioma general del título.
+        preferred=title_overrides.get(kind+'/'+str(identifier))
+        if isinstance(preferred,str) and preferred.strip():item['Name']=preferred.strip()
     return {'items':items,'resume':[],'next_up':[],'local':True}
 
 def main():

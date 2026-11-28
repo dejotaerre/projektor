@@ -12,6 +12,7 @@ use std::{
     time::Duration,
 };
 static REVISION: AtomicU64 = AtomicU64::new(0);
+static VIEW_REVISION: AtomicU64 = AtomicU64::new(0);
 fn background_enabled() -> bool {
     let config = std::env::var_os("XDG_CONFIG_HOME")
         .map(std::path::PathBuf::from)
@@ -71,7 +72,7 @@ pub fn start_automatic() {
                     .map(|m| (m.modified().ok(), m.len()))
             });
             if previous.as_ref() != Some(&signature) {
-                changed();
+                REVISION.fetch_add(1, Ordering::Relaxed);
                 previous = Some(signature);
             }
             std::thread::sleep(Duration::from_secs(3));
@@ -84,7 +85,11 @@ pub fn revision() -> u64 {
 pub fn run(args: &[String]) -> Result<serde_json::Value, String> {
     run_input(args, None)
 }
+pub fn view_revision() -> u64 {
+    VIEW_REVISION.load(Ordering::Relaxed)
+}
 pub fn changed() {
+    VIEW_REVISION.fetch_add(1, Ordering::Relaxed);
     REVISION.fetch_add(1, Ordering::Relaxed);
 }
 pub fn run_input(args: &[String], input: Option<String>) -> Result<serde_json::Value, String> {

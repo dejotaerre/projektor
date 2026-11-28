@@ -1,12 +1,15 @@
 mod backdrop;
 mod cast;
 mod catalog;
+mod home_layout;
 mod i18n;
 mod library;
 mod metadata;
 mod mpv;
+mod profiles;
 mod progress;
 mod settings;
+mod shortcuts;
 mod subtitles;
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
@@ -264,6 +267,15 @@ fn build(app: &adw::Application) {
     let player_settings = gtk::Button::from_icon_name("emblem-system-symbolic");
     player_settings.set_tooltip_text(Some(&crate::i18n::text("Configuración")));
     header.pack_end(&player_settings);
+    let profile_button = gtk::Button::from_icon_name("preferences-other-symbolic");
+    profile_button.set_tooltip_text(Some(&crate::i18n::text("Perfiles de video y audio")));
+    header.pack_end(&profile_button);
+    profile_button.connect_clicked(glib::clone!(
+        #[strong]
+        player,
+        move |button| profiles::present(button, &player)
+    ));
+
     let player_cast = cast::button();
     header.pack_end(&player_cast);
     player_cast.connect_clicked(glib::clone!(
@@ -336,6 +348,13 @@ fn build(app: &adw::Application) {
     row.append(&back);
     row.append(&pause);
     row.append(&forward);
+    back.set_tooltip_text(Some(&i18n::text("Retroceder 10 segundos (← / J)")));
+    forward.set_tooltip_text(Some(&i18n::text("Avanzar 10 segundos (→ / L)")));
+    pause.set_tooltip_text(Some(&i18n::text("Pausar o reanudar (Espacio / K)")));
+    let help = gtk::Button::with_label("?");
+    help.set_tooltip_text(Some(&i18n::text("Atajos del reproductor (F1 / ?)")));
+    help.connect_clicked(shortcuts::present);
+    row.append(&help);
     let time = gtk::Label::new(Some(&crate::i18n::text("00:00:00 / 00:00:00")));
     time.set_hexpand(true);
     row.append(&time);
@@ -343,7 +362,7 @@ fn build(app: &adw::Application) {
     volume.set_value(preferences.borrow().volume);
     volume.set_width_request(100);
     volume.set_draw_value(false);
-    volume.set_tooltip_text(Some(&crate::i18n::text("Volumen")));
+    volume.set_tooltip_text(Some(&crate::i18n::text("Volumen (↑ / ↓) · Silenciar (M)")));
     let volume_label = gtk::Label::new(Some(&crate::i18n::text("Volumen")));
     row.append(&volume_label);
     row.append(&volume);
@@ -354,7 +373,9 @@ fn build(app: &adw::Application) {
     audio.set_tooltip_text(Some(&crate::i18n::text("Pista de audio (A / Shift+A)")));
     let subtitles = crate::i18n::dropdown(&[]);
     subtitles.set_hexpand(true);
-    subtitles.set_tooltip_text(Some(&crate::i18n::text("Subtítulos (S / Shift+S)")));
+    subtitles.set_tooltip_text(Some(&crate::i18n::text(
+        "Subtítulos: S cambia pista · Ctrl+↑ sube · Ctrl+↓ baja · R/T también",
+    )));
     tracks_row.append(&gtk::Label::new(Some(&crate::i18n::text("Audio"))));
     tracks_row.append(&audio);
     tracks_row.append(&gtk::Label::new(Some(&crate::i18n::text("Subtítulos"))));
@@ -488,8 +509,10 @@ fn build(app: &adw::Application) {
             match unsafe { mpv::Renderer::new(&player) } {
                 Ok(r) => {
                     *render.borrow_mut() = Some(r);
-                    if let Some((path, start)) = pending.borrow_mut().take() {
-                        player.load_at(&path, start);
+                    if let Some((path, start)) = pending.borrow_mut().take()
+                        && let Err(error) = player.load_at(&path, start)
+                    {
+                        status.set_text(&error);
                     }
                 }
                 Err(e) => {
@@ -584,7 +607,9 @@ fn build(app: &adw::Application) {
             eprintln!("ABRIR archivo={path} inicio={start}");
             status.set_text(&crate::i18n::text("Abriendo video…"));
             if render.borrow().is_some() {
-                player.load_at(&path, start);
+                if let Err(error) = player.load_at(&path, start) {
+                    status.set_text(&error);
+                }
             } else {
                 *pending.borrow_mut() = Some((path, start));
             }
@@ -835,7 +860,7 @@ fn build(app: &adw::Application) {
                     );
                     let name = tracks
                         .get(index.wrapping_sub(1))
-                        .map_or("Desactivado", |t| t.label.as_str());
+                        .map_or("Desactivado", |t| t.detail.as_str());
                     osd.show(
                         if property == "aid" {
                             "audio-speakers-symbolic"
@@ -895,6 +920,8 @@ fn build(app: &adw::Application) {
         #[strong]
         osd,
         #[strong]
+        preferences,
+        #[strong]
         jump,
         #[strong]
         return_to_library,
@@ -905,13 +932,17 @@ fn build(app: &adw::Application) {
                 return glib::Propagation::Proceed;
             }
             let playing = views.visible_child_name().as_deref() == Some("player");
-            if modifiers.intersects(
-                gdk::ModifierType::CONTROL_MASK
-                    | gdk::ModifierType::ALT_MASK
-                    | gdk::ModifierType::SUPER_MASK,
-            ) {
+            let elevation_arrow = shortcuts::elevation_arrow(key, modifiers);
+            if elevation_arrow.is_none()
+                && modifiers.intersects(
+                    gdk::ModifierType::CONTROL_MASK
+                        | gdk::ModifierType::ALT_MASK
+                        | gdk::ModifierType::SUPER_MASK,
+                )
+            {
                 return glib::Propagation::Proceed;
             }
+            let key = elevation_arrow.unwrap_or(key);
             if key == gdk::Key::F11 || (playing && matches!(key, gdk::Key::f | gdk::Key::F)) {
                 if video.is_fullscreen() {
                     video.unfullscreen();
@@ -922,6 +953,10 @@ fn build(app: &adw::Application) {
             }
             if !playing {
                 return glib::Propagation::Proceed;
+            }
+            if matches!(key, gdk::Key::F1 | gdk::Key::question) {
+                shortcuts::present(&video);
+                return glib::Propagation::Stop;
             }
             match key {
                 gdk::Key::a | gdk::Key::A | gdk::Key::s | gdk::Key::S => {
@@ -966,6 +1001,73 @@ fn build(app: &adw::Application) {
                                 .map(|s| s.string())
                                 .unwrap_or_default();
                             osd.show(icon, &format!("Audio: {label}"), None);
+                        }
+                    }
+                }
+                gdk::Key::r | gdk::Key::R | gdk::Key::t | gdk::Key::T => {
+                    let state = player.state();
+                    if state.loaded && !state.idle && !state.path.is_empty() {
+                        let current = 100.0
+                            - preferences
+                                .borrow()
+                                .for_title(&state.path)
+                                .subtitle_position;
+                        let step = if modifiers.contains(gdk::ModifierType::SHIFT_MASK) {
+                            5.0
+                        } else {
+                            1.0
+                        };
+                        let delta = if matches!(key, gdk::Key::r | gdk::Key::R) {
+                            step
+                        } else {
+                            -step
+                        };
+                        let elevation = (current + delta).clamp(0.0, 50.0);
+                        match preferences
+                            .borrow_mut()
+                            .remember_subtitle_elevation(&state.path, elevation)
+                        {
+                            Ok(()) => {
+                                player.command(&[
+                                    "set",
+                                    "sub-pos",
+                                    &(100.0 - elevation).to_string(),
+                                ]);
+                                osd.show(
+                                    "media-view-subtitles-symbolic",
+                                    &format!("Elevación de subtítulos: {elevation:.0}"),
+                                    Some(elevation / 50.0),
+                                );
+                            }
+                            Err(error) => osd.show("dialog-error-symbolic", &error, None),
+                        }
+                    }
+                }
+                gdk::Key::v | gdk::Key::V => {
+                    let state = player.state();
+                    if state.loaded && !state.idle && !state.path.is_empty() {
+                        let result = preferences.borrow_mut().cycle_aspect(
+                            &state.path,
+                            modifiers.contains(gdk::ModifierType::SHIFT_MASK),
+                        );
+                        match result {
+                            Ok(()) => {
+                                let selected = preferences.borrow().for_title(&state.path);
+                                player.command(&[
+                                    "set",
+                                    "video-aspect-override",
+                                    selected.aspect_value(),
+                                ]);
+                                osd.show(
+                                    "video-display-symbolic",
+                                    &format!(
+                                        "Relación de aspecto: {}",
+                                        crate::i18n::text(selected.aspect_label())
+                                    ),
+                                    None,
+                                );
+                            }
+                            Err(error) => osd.show("dialog-error-symbolic", &error, None),
                         }
                     }
                 }
@@ -1150,10 +1252,10 @@ fn build(app: &adw::Application) {
                     let a = crate::i18n::strings(&["Sin audio"]);
                     let sub = crate::i18n::strings(&["Desactivados"]);
                     for track in &s.audio {
-                        a.append(&track.label);
+                        a.append(&crate::i18n::text(&track.detail));
                     }
                     for track in &s.subtitles {
-                        sub.append(&track.label);
+                        sub.append(&crate::i18n::text(&track.detail));
                     }
                     audio.set_model(Some(&a));
                     subtitles.set_model(Some(&sub));
@@ -1234,6 +1336,12 @@ fn build(app: &adw::Application) {
             ),
         );
     }
+    if std::env::var_os("PROJEKTOR_SHORTCUTS_PREVIEW").is_some() {
+        shortcuts::present(&main);
+    }
+    if std::env::var_os("PROJEKTOR_PROFILES_PREVIEW").is_some() {
+        profiles::present(&main, &player);
+    }
     if std::env::var_os("PROJEKTOR_SETTINGS_PREVIEW").is_some() {
         open_settings();
     }
@@ -1306,6 +1414,104 @@ fn build(app: &adw::Application) {
     }
     if let Some(path) = std::env::args().nth(1) {
         load(path);
+    }
+    if let Ok(mode) = std::env::var("PROJEKTOR_AV_MEMORY_TEST") {
+        let first = std::env::args().nth(1).unwrap();
+        let second = std::env::var("PROJEKTOR_AV_MEMORY_SECOND").unwrap();
+        let stage = Cell::new(0);
+        glib::timeout_add_local(
+            Duration::from_millis(500),
+            glib::clone!(
+                #[strong]
+                player,
+                #[strong]
+                start_media,
+                #[weak]
+                app,
+                #[upgrade_or]
+                glib::ControlFlow::Break,
+                move || {
+                    let state = player.state();
+                    let expected = if stage.get() == 0 { &first } else { &second };
+                    if !state.loaded || state.path != *expected || state.position < 1.0 {
+                        return glib::ControlFlow::Continue;
+                    }
+                    if stage.get() == 0 {
+                        if mode == "seed" {
+                            profiles::select(&player, "video", Some("Cine")).unwrap();
+                            profiles::select(&player, "audio", Some("Voces")).unwrap();
+                        }
+                        assert_eq!(player.profile_name("video"), "Cine");
+                        assert_eq!(player.profile_name("audio"), "Voces");
+                        eprintln!("AV_MEMORY_TEST {mode}: title A Cine/Voces");
+                        stage.set(1);
+                        start_media(second.clone(), 0.0, String::new());
+                    } else {
+                        assert_eq!(player.profile_name("video"), "");
+                        assert_eq!(player.profile_name("audio"), "");
+                        if mode == "seed" {
+                            profiles::select(&player, "video", None).unwrap();
+                            profiles::select(&player, "audio", None).unwrap();
+                        }
+                        eprintln!("AV_MEMORY_TEST {mode}: title B no profiles; PASS");
+                        app.quit();
+                        return glib::ControlFlow::Break;
+                    }
+                    glib::ControlFlow::Continue
+                }
+            ),
+        );
+    }
+    if std::env::var_os("PROJEKTOR_AV_PLAYBACK_TEST").is_some() {
+        let stage = std::cell::Cell::new(0);
+        let last_position = std::cell::Cell::new(0.0);
+        glib::timeout_add_local(
+            Duration::from_millis(500),
+            glib::clone!(
+                #[strong]
+                player,
+                #[weak]
+                app,
+                #[upgrade_or]
+                glib::ControlFlow::Break,
+                move || {
+                    let state = player.state();
+                    if !state.loaded || state.position - last_position.get() < 1.0 {
+                        return glib::ControlFlow::Continue;
+                    }
+                    assert!(!state.paused);
+                    match stage.get() {
+                        0 => {
+                            for (kind, key, value) in [
+                                ("video", "brightness", "20"),
+                                ("audio", "af", "lavfi=[loudnorm]"),
+                            ] {
+                                let p = profiles::Profile {
+                                    name: "QA".into(),
+                                    kind: kind.into(),
+                                    options: [(key.into(), value.into())].into(),
+                                };
+                                player.apply_av_profile(kind, Some(&p)).unwrap();
+                            }
+                            eprintln!("AV_PLAYBACK_TEST applied at {}", state.position);
+                        }
+                        1 => {
+                            player.apply_av_profile("video", None).unwrap();
+                            player.apply_av_profile("audio", None).unwrap();
+                            eprintln!("AV_PLAYBACK_TEST restored at {}", state.position);
+                        }
+                        _ => {
+                            eprintln!("AV_PLAYBACK_TEST PASS at {}", state.position);
+                            app.quit();
+                            return glib::ControlFlow::Break;
+                        }
+                    }
+                    last_position.set(state.position);
+                    stage.set(stage.get() + 1);
+                    glib::ControlFlow::Continue
+                }
+            ),
+        );
     }
     if let Ok(mode) = std::env::var("PROJEKTOR_PROGRESS_TEST") {
         if mode == "seed" {

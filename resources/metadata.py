@@ -115,7 +115,7 @@ def download_art(remote, size):
         if os.path.exists(temp): os.unlink(temp)
     return str(target)
 
-def credit_people(db, credits):
+def credit_people(db, credits, portraits=True):
     from concurrent.futures import ThreadPoolExecutor
     # Reutiliza retratos ya importados cuando el nombre tiene una única imagen local.
     known = {}
@@ -130,7 +130,7 @@ def credit_people(db, credits):
         cached = known.get(person['name'], set())
         if len(cached) == 1:
             result['LocalPoster'] = next(iter(cached))
-        elif person.get('profile_path'):
+        elif portraits and person.get('profile_path'):
             try: result['LocalPoster'] = download_art(person['profile_path'], 'w185')
             except ValueError: pass
         return result
@@ -144,7 +144,7 @@ def credit_people(db, credits):
 def person_movies(db, name, identifier, role='Actor'):
     result=[];wanted=normalized_title(name)
     for item in query(db)['items']:
-        if item.get('Type')!='Movie' or item.get('MediaCategory')=='MusicVideo':continue
+        if item.get('Type') not in ('Movie','Series') or item.get('MediaCategory')=='MusicVideo':continue
         for person in item.get('People',[]):
             if person.get('Type')!=role:continue
             known=person.get('TmdbId')
@@ -179,6 +179,7 @@ def person_details(db, name, identifier='', portrait='', role='Actor'):
             if not identifier and role == 'Director':
                 # Usa los créditos de una película conocida para distinguir homónimos.
                 for movie in person_movies(db,name,None,role):
+                    if movie.get('Type') != 'Movie': continue
                     movie_id=(movie.get('ProviderIds') or {}).get('Tmdb')
                     if not movie_id or not str(movie_id).isdigit():continue
                     credits=api('movie/'+str(movie_id)+'/credits')
@@ -283,7 +284,14 @@ def metadata_command(db, mode, args):
         if previous_data.get('AddedAt'): patch['AddedAt'] = previous_data['AddedAt']
         patch['Taglines'] = [result['tagline']] if result.get('tagline') else []
         patch['Studios'] = [{'Name': s['name']} for s in result.get('production_companies', []) if s.get('name')]
-        patch['People'] = credit_people(db, result.get('credits', {}))
+        credits = result.get('credits', {})
+        if kind == 'tv':
+            credits = api('tv/'+str(identifier)+'/aggregate_credits', language=requested)
+            credits = {
+                'cast': [{**p, 'character': ' / '.join(dict.fromkeys(r.get('character','') for r in p.get('roles',[]) if r.get('character')))} for p in credits.get('cast',[])],
+                'crew': [{**p, 'job': job.get('job')} for p in credits.get('crew',[]) for job in p.get('jobs',[])],
+            }
+        patch['People'] = credit_people(db, credits, portraits=kind != 'tv')
         patch['ProviderIds'] = {'Tmdb': str(identifier)}
         if result.get('imdb_id'): patch['ProviderIds']['Imdb'] = result['imdb_id']
         # Nunca se sustituye una imagen local por vacío si el proveedor no tiene arte.

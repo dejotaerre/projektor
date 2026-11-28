@@ -39,6 +39,7 @@ pub struct Settings {
     pub subtitle_language: u32,
     pub subtitle_scale: f64,
     pub subtitle_position: f64,
+    pub aspect_ratio: u32,
     pub subtitle_color: u32,
     pub theme: u32,
     pub title_language: u32,
@@ -62,6 +63,7 @@ impl Default for Settings {
             subtitle_language: 1,
             subtitle_scale: 1.0,
             subtitle_position: 100.0,
+            aspect_ratio: 0,
             subtitle_color: 0,
             theme: 0,
             title_language: 0,
@@ -90,6 +92,7 @@ impl Settings {
             && self.subtitle_language < 3
             && (0.5..=2.5).contains(&self.subtitle_scale)
             && (50.0..=100.0).contains(&self.subtitle_position)
+            && self.aspect_ratio < 5
             && self.subtitle_color < 3
             && self.theme < 9
             && self.title_language < 3
@@ -112,6 +115,48 @@ impl Settings {
         result.titles.clear();
         result.remembered_tracks.clear();
         result
+    }
+    fn with_subtitle_elevation(&self, path: &str, elevation: f64) -> Result<Self, String> {
+        if path.is_empty() || !elevation.is_finite() || !(0.0..=50.0).contains(&elevation) {
+            return Err("Hay valores fuera de rango".into());
+        }
+        let mut next = self.clone();
+        let mut title = self.for_title(path);
+        title.subtitle_position = 100.0 - elevation;
+        next.titles.insert(path.to_owned(), Box::new(title));
+        Ok(next)
+    }
+    pub fn remember_subtitle_elevation(
+        &mut self,
+        path: &str,
+        elevation: f64,
+    ) -> Result<(), String> {
+        let next = self.with_subtitle_elevation(path, elevation)?;
+        next.save()?;
+        *self = next;
+        Ok(())
+    }
+    pub fn aspect_value(&self) -> &'static str {
+        ["no", "4:3", "16:9", "1.85:1", "2.35:1"][self.aspect_ratio.min(4) as usize]
+    }
+    pub fn aspect_label(&self) -> &'static str {
+        ["Original", "4:3", "16:9", "1,85:1", "2,35:1"][self.aspect_ratio.min(4) as usize]
+    }
+    fn with_next_aspect(&self, path: &str, backwards: bool) -> Result<Self, String> {
+        if path.is_empty() {
+            return Err("Hay valores fuera de rango".into());
+        }
+        let mut next = self.clone();
+        let mut title = self.for_title(path);
+        title.aspect_ratio = (title.aspect_ratio + if backwards { 4 } else { 1 }) % 5;
+        next.titles.insert(path.into(), Box::new(title));
+        Ok(next)
+    }
+    pub fn cycle_aspect(&mut self, path: &str, backwards: bool) -> Result<(), String> {
+        let next = self.with_next_aspect(path, backwards)?;
+        next.save()?;
+        *self = next;
+        Ok(())
     }
     pub fn remember_track(
         &mut self,
@@ -226,6 +271,7 @@ impl Settings {
             ("sub-back-color", "#80000000".into()),
             ("sub-scale", self.subtitle_scale.to_string()),
             ("sub-pos", self.subtitle_position.to_string()),
+            ("video-aspect-override", self.aspect_value().to_string()),
             (
                 "sub-color",
                 ["#FFFFFFFF", "#FFFFFF00", "#FFFFE8C0"][self.subtitle_color as usize].to_string(),
@@ -334,6 +380,8 @@ fn present_scope(
         .icon_name("applications-engineering-symbolic")
         .build();
     dialog.add(&general);
+    let home_page = crate::home_layout::page();
+    dialog.add(&home_page);
     let libraries = crate::catalog::page();
     dialog.add(&libraries);
     let subtitle_page = adw::PreferencesPage::builder()
@@ -342,6 +390,7 @@ fn present_scope(
         .build();
     dialog.add(&subtitle_page);
     dialog.add(&advanced);
+    dialog.add(&crate::profiles::page(player));
     let scope = group(
         &general,
         if local {
@@ -612,12 +661,13 @@ fn present_scope(
     );
     let position = spin(
         &subtitles,
-        "Posición (100 = borde inferior)",
-        value.subtitle_position,
+        "Elevación (0 = abajo)",
+        100.0 - value.subtitle_position,
+        0.0,
         50.0,
-        100.0,
         1.0,
     );
+    position.set_subtitle(&crate::i18n::text("Aumentá el valor para subir los subtítulos. En Chromecast se aplica al iniciar la transmisión."));
     let color = combo(
         &subtitles,
         "Color del texto",
@@ -654,7 +704,7 @@ fn present_scope(
             d.subtitle_shadow = shadow.value();
             d.subtitle_scale = scale.value();
             d.subtitle_color = color.selected();
-            d.subtitle_position = position.value();
+            d.subtitle_position = 100.0 - position.value();
             preview.queue_draw();
         }
     ));
@@ -828,7 +878,7 @@ fn present_scope(
             alang.set_selected(d.audio_language);
             slang.set_selected(d.subtitle_language);
             scale.set_value(d.subtitle_scale);
-            position.set_value(d.subtitle_position);
+            position.set_value(100.0 - d.subtitle_position);
             color.set_selected(d.subtitle_color);
             theme.set_selected(d.theme);
             title_language.set_selected(d.title_language);
@@ -901,7 +951,15 @@ fn present_scope(
                 audio_language: alang.selected(),
                 subtitle_language: slang.selected(),
                 subtitle_scale: scale.value(),
-                subtitle_position: position.value(),
+                subtitle_position: 100.0 - position.value(),
+                aspect_ratio: if local {
+                    saved
+                        .borrow()
+                        .for_title(&current.as_ref().unwrap().0)
+                        .aspect_ratio
+                } else {
+                    saved.borrow().aspect_ratio
+                },
                 subtitle_color: color.selected(),
                 theme: theme.selected(),
                 title_language: title_language.selected(),
@@ -981,10 +1039,10 @@ fn present_scope(
         .sync_create()
         .build();
     advanced_actions.add(&advanced_status);
-    if std::env::var("PROJEKTOR_SETTINGS_PAGE").as_deref() == Ok("libraries") {
-        dialog.set_visible_page(&libraries);
-    }
     dialog.present(Some(window));
+    if std::env::var_os("PROJEKTOR_HOME_SETTINGS_PREVIEW").is_some() {
+        dialog.set_visible_page(&home_page);
+    }
     if std::env::var_os("PROJEKTOR_LIBRARY_SETTINGS_PREVIEW").is_some() {
         dialog.set_visible_page(&libraries);
     }
@@ -1187,5 +1245,57 @@ mod tests {
             }
             .valid()
         );
+    }
+}
+
+#[cfg(test)]
+mod elevation_tests {
+    use super::*;
+    #[test]
+    fn elevation_is_per_title_preserves_preferences_and_roundtrips() {
+        let mut original = Settings::default();
+        original.subtitle_position = 90.0;
+        let mut title = original.for_title("movie");
+        title.subtitle_font = "Arial".into();
+        title.audio_delay = 1.0;
+        original.titles.insert("movie".into(), Box::new(title));
+        let next = original.with_subtitle_elevation("movie", 25.0).unwrap();
+        let restored: Settings =
+            serde_json::from_slice(&serde_json::to_vec(&next).unwrap()).unwrap();
+        assert_eq!(restored.for_title("movie").subtitle_position, 75.0);
+        assert_eq!(restored.for_title("movie").subtitle_font, "Arial");
+        assert_eq!(restored.for_title("movie").audio_delay, 1.0);
+        assert_eq!(restored.for_title("other").subtitle_position, 90.0);
+        assert_eq!(original.for_title("movie").subtitle_position, 90.0);
+        assert!(original.with_subtitle_elevation("movie", f64::NAN).is_err());
+        assert!(original.with_subtitle_elevation("movie", 51.0).is_err());
+    }
+}
+
+#[cfg(test)]
+mod aspect_tests {
+    use super::*;
+    #[test]
+    fn aspect_cycles_and_is_remembered_only_for_this_title() {
+        let original = Settings::default();
+        let mut next = original.clone();
+        for expected in [1, 2, 3, 4, 0] {
+            next = next.with_next_aspect("movie", false).unwrap();
+            assert_eq!(next.for_title("movie").aspect_ratio, expected);
+            assert_eq!(next.for_title("other").aspect_value(), "no");
+        }
+        next = next.with_next_aspect("movie", true).unwrap();
+        let restored: Settings =
+            serde_json::from_str(&serde_json::to_string(&next).unwrap()).unwrap();
+        assert_eq!(restored.for_title("movie").aspect_value(), "2.35:1");
+        assert!(restored.valid());
+        assert!(next.with_next_aspect("", false).is_err());
+        for ratio in ["no", "4:3", "16:9", "1.85:1", "2.35:1"] {
+            crate::mpv::validate_profile_options(&std::collections::BTreeMap::from([(
+                "video-aspect-override".into(),
+                ratio.into(),
+            )]))
+            .unwrap();
+        }
     }
 }

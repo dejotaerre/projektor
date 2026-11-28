@@ -93,6 +93,7 @@ def export_subtitle(path, tracks, index, target):
     subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-y', '-i', source,
                     '-map', mapping, '-c:s', 'webvtt', str(target)],
                    capture_output=True, timeout=60, check=True)
+    target.write_text(positioned_vtt(target.read_text(), subtitle_preferences(path).get('subtitle_position', 100)), encoding='utf-8')
 
 class MediaServer(ThreadingHTTPServer):
     daemon_threads = True
@@ -192,11 +193,103 @@ def connect(host):
     cast.wait(timeout=12)
     return cast,name
 
+def subtitle_preferences(path, settings=None):
+    if settings is None:
+        config = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home()/'.config'))) / 'projektor/settings.json'
+        try: settings = json.loads(config.read_text())
+        except FileNotFoundError: settings = {}
+    return {**settings, **settings.get('titles', {}).get(path, {})}
+
+def subtitle_style(path, settings=None):
+    values = subtitle_preferences(path, settings)
+    font = str(values.get('subtitle_font', 'sans-serif'))
+    generic = 'MONOSPACED_SANS_SERIF' if any(v in font.lower() for v in ('mono', 'courier')) else ('SERIF' if 'serif' in font.lower() and 'sans' not in font.lower() else 'SANS_SERIF')
+    # Cast admite un solo tipo de borde, sin grosor ni sombra simultánea.
+    edge = 'OUTLINE' if float(values.get('subtitle_border', 1.65)) > 0 else ('DROP_SHADOW' if float(values.get('subtitle_shadow', 0)) > 0 else 'NONE')
+    color = int(values.get('subtitle_color', 0))
+    return {
+        'foregroundColor': ['#FFFFFFFF', '#FFFF00FF', '#FFE8C0FF'][color if 0 <= color < 3 else 0],
+        'backgroundColor': '#00000000', 'windowType': 'NONE',
+        'edgeType': edge, 'edgeColor': '#000000FF',
+        'fontFamily': font, 'fontGenericFamily': generic,
+        'fontScale': max(0.5, min(2.5, float(values.get('subtitle_scale', 1)))),
+        'fontStyle': 'NORMAL',
+    }
+
+def positioned_vtt(text, position):
+    import re
+    # Reserva un margen inferior y ancla el bloque por su borde inferior.
+    line = max(0.0, min(95.0, float(position) - 5.0))
+    pattern = r'^(\d{2,}:\d{2}(?::\d{2})?\.\d{3}\s+-->\s+\d{2,}:\d{2}(?::\d{2})?\.\d{3})([^\r\n]*)$'
+    def replace(match):
+        options = [v for v in match[2].split() if not v.startswith(('line:', 'vertical:', 'region:'))]
+        return match[1] + ' ' + ' '.join(options + [f'line:{line:g}%,end'])
+    return re.sub(pattern, replace, text.replace('\r\n','\n'), flags=re.MULTILINE)
+
+def subtitle_media_info(url, path, duration):
+    info = {'duration': duration}
+    if url:
+        info.update(textTrackStyle=subtitle_style(path), tracks=[{
+            'trackId': 1, 'trackContentId': url, 'language': 'es',
+            'subtype': 'SUBTITLES', 'type': 'TEXT', 'trackContentType': 'text/vtt',
+            'name': 'Projektor',
+        }])
+    return info
+
+def title_profile_filters(path, store=None):
+    if store is None:
+        config = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home()/'.config'))) / 'projektor/av-profiles.json'
+        try:
+            store = json.loads(config.read_text())
+        except FileNotFoundError:
+            store = {}
+    choices = store.get('titles', {}).get(path, {})
+    video_filters, audio_filters = [], []
+    scale = 'bicubic'
+    active = []
+    for kind in ('video', 'audio'):
+        name = choices.get(kind)
+        if not name:
+            continue
+        profile = next((p for p in store.get('profiles', []) if p['kind'] == kind and p['name'] == name), None)
+        if profile is None:
+            raise ValueError('Perfil guardado no disponible: ' + name)
+        active.append(name)
+        for key, value in profile['options'].items():
+            if kind == 'video' and key in ('brightness', 'contrast', 'saturation', 'gamma', 'hue'):
+                number = float(value)
+                if not -100 <= number <= 100:
+                    raise ValueError('Valor de perfil no válido: ' + key)
+                if key == 'hue':
+                    video_filters.append('hue=h=' + str(number * 1.8))
+                else:
+                    number = number / 100 if key == 'brightness' else (2 ** (number / 100) if key == 'gamma' else 1 + number / 100)
+                    video_filters.append('eq=' + key + '=' + str(number))
+            elif kind == 'video' and key == 'deband' and value in ('yes', 'no'):
+                if value == 'yes': video_filters.append('deband')
+            elif kind == 'video' and key == 'deinterlace' and value in ('yes', 'no'):
+                if value == 'yes': video_filters.append('yadif')
+            elif kind == 'video' and key == 'scale' and value in ('bilinear', 'bicubic', 'lanczos'):
+                scale = value
+            elif kind == 'audio' and key == 'af':
+                # Solo cadenas lavfi: no se ejecutan comandos ni scripts de mpv.
+                if value.startswith('lavfi=[') and value.endswith(']'):
+                    audio_filters.append(value[7:-1])
+                elif value == '': pass
+                else: raise ValueError('Filtro de audio no compatible con Chromecast: ' + name)
+            elif kind == 'audio' and ((key == 'replaygain' and value == 'no') or (key == 'replaygain-preamp' and float(value) == 0) or (key == 'audio-channels' and value == 'stereo')):
+                pass
+            else:
+                raise ValueError('Ajuste del perfil no compatible con Chromecast: ' + name + ' · ' + key)
+    video_filters += ["scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=" + scale, 'setsar=1']
+    return ','.join(video_filters), ','.join(audio_filters), active
+
 def serve(request):
     import logging
     logging.basicConfig(level=logging.ERROR)
     path=str(Path(request['path']).absolute())
     if not Path(path).is_file():raise ValueError('El archivo no está disponible.')
+    vf, af, active_profiles = title_profile_filters(path)
     host=request['host'].strip()
     emit(event='message',message='Conectando con el Chromecast…')
     cast,name=connect(host)
@@ -237,6 +330,9 @@ def serve(request):
                 and video.get('pix_fmt')=='yuv420p' and video.get('width',0)<=1920 and video.get('height',0)<=1080
                 and video.get('level',99)<=41
                 and (not audios or (selected==audios[0] and selected.get('codec_name') in ('aac','mp3') and selected.get('channels',9)<=2)))
+        if active_profiles:
+            direct = False
+            emit(event='message', message='Perfiles: ' + ' · '.join(active_profiles))
         subtitle=int(request.get('subtitle',-1));subtitle_url=None
         if subtitle>=0:
             export_subtitle(path, tracks, subtitle, temp/'subtitles.vtt')
@@ -270,7 +366,8 @@ def serve(request):
                 playlist=temp/(stem+'.m3u8')
                 command=['ffmpeg','-hide_banner','-loglevel','error','-nostdin','-y','-re','-ss',str(offset),'-i',path,'-map','0:v:0']
                 if selected:command+=['-map',f'0:{audio}']
-                command+=['-sn','-vf',"scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1",
+                if selected and af: command += ['-af', af]
+                command+=['-sn','-vf',vf,
                           '-r','30','-c:v','libx264','-preset','veryfast','-profile:v','main','-level:v','3.1','-pix_fmt','yuv420p','-b:v','2500k','-maxrate','3000k','-bufsize','6000k','-g','60','-keyint_min','60','-sc_threshold','0',
                           '-c:a','aac','-ac','2','-ar','48000','-b:a','160k',
                           '-f','hls','-hls_time','2','-hls_playlist_type','event','-hls_flags','independent_segments+temp_file',
@@ -299,9 +396,9 @@ def serve(request):
             active_url=url
             mc.play_media(url,mime,title=request.get('title',Path(path).stem),stream_type='BUFFERED',
                           current_time=position if direct else 0,
-                          subtitles=active_subtitles,subtitles_lang='es',
-                          media_info={'duration':duration if direct else max(0,duration-offset)})
+                          media_info=subtitle_media_info(active_subtitles, path, duration if direct else max(0,duration-offset)))
             mc.block_until_active(timeout=20)
+            if active_subtitles: mc.enable_subtitle(1)
             emit(event='message',message=f'Transmitiendo a {name} · '+('Reproducción directa' if direct else 'Conversión 720p'))
         try:
             load(float(request.get('start',0)))

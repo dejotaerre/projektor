@@ -68,7 +68,12 @@ impl Drop for Handle {
     }
 }
 
+type ProfileState =
+    std::collections::HashMap<String, (String, std::collections::BTreeMap<String, String>)>;
+
 pub struct Player {
+    profile_state: std::cell::RefCell<ProfileState>,
+    profile_target: std::cell::RefCell<String>,
     core: Arc<Handle>,
     sender: mpsc::Sender<Vec<String>>,
     state: Arc<Mutex<State>>,
@@ -97,9 +102,99 @@ fn get(core: &Handle, name: &str) -> String {
         result
     }
 }
+fn profile_get(core: &Handle, key: &str) -> Result<String, String> {
+    let key = CString::new(format!("options/{key}")).map_err(|e| e.to_string())?;
+    unsafe {
+        let value = mpv_get_property_string(core.0, key.as_ptr());
+        if value.is_null() {
+            return Err(format!(
+                "{}: {}",
+                crate::i18n::text("Ajuste no compatible"),
+                key.to_string_lossy()
+            ));
+        }
+        let result = CStr::from_ptr(value).to_string_lossy().into_owned();
+        mpv_free(value.cast());
+        Ok(result)
+    }
+}
+fn profile_set(core: &Handle, key: &str, value: &str) -> Result<(), String> {
+    let name = CString::new(format!("options/{key}")).map_err(|e| e.to_string())?;
+    let value = CString::new(value).map_err(|e| e.to_string())?;
+    check(unsafe { mpv_set_property_string(core.0, name.as_ptr(), value.as_ptr()) })
+        .map_err(|e| format!("{key}: {e}"))
+}
+pub fn validate_profile_options(
+    options: &std::collections::BTreeMap<String, String>,
+) -> Result<(), String> {
+    let raw = unsafe { mpv_create() };
+    if raw.is_null() {
+        return Err("libmpv unavailable".into());
+    }
+    let core = Handle(raw, AtomicBool::new(false));
+    for (key, value) in [
+        ("config", "no"),
+        ("vo", "null"),
+        ("ao", "null"),
+        ("load-scripts", "no"),
+        ("terminal", "no"),
+    ] {
+        let key = CString::new(key).unwrap();
+        let value = CString::new(value).unwrap();
+        check(unsafe { mpv_set_option_string(raw, key.as_ptr(), value.as_ptr()) })?;
+    }
+    check(unsafe { mpv_initialize(raw) })?;
+    for (key, value) in options {
+        profile_set(&core, key, value)?;
+    }
+    Ok(())
+}
+pub fn track_language(language: &str, title: &str) -> String {
+    fn known(value: &str) -> Option<&'static str> {
+        match value {
+            "es" | "spa" | "spanish" | "español" => Some("Español"),
+            "en" | "eng" | "english" | "inglés" => Some("Inglés"),
+            "pt" | "por" | "portuguese" | "português" => Some("Portugués"),
+            "fr" | "fra" | "fre" | "french" => Some("Francés"),
+            "de" | "deu" | "ger" | "german" => Some("Alemán"),
+            "it" | "ita" | "italian" => Some("Italiano"),
+            "ja" | "jpn" | "japanese" => Some("Japonés"),
+            _ => None,
+        }
+    }
+    let language = language.trim().to_lowercase();
+    if let Some(name) = known(&language) {
+        return name.into();
+    }
+    // Los nombres de subtítulos externos suelen incluir el idioma, por ejemplo .spa.srt.
+    for token in title.to_lowercase().split(|c: char| !c.is_alphabetic()) {
+        if let Some(name) = known(token) {
+            return name.into();
+        }
+    }
+    if language.is_empty() || language == "und" || language == "sin idioma" {
+        "Sin idioma".into()
+    } else {
+        language
+    }
+}
+pub fn number_duplicate_languages(labels: &mut [String]) {
+    let mut totals = std::collections::HashMap::new();
+    for label in labels.iter() {
+        *totals.entry(label.clone()).or_insert(0usize) += 1;
+    }
+    let mut seen = std::collections::HashMap::new();
+    for label in labels {
+        if totals[label] > 1 {
+            let number = seen.entry(label.clone()).or_insert(0usize);
+            *number += 1;
+            *label = format!("{label} {number}");
+        }
+    }
+}
 fn tracks(core: &Handle, kind: &str) -> Vec<Track> {
     let count = get(core, "track-list/count").parse::<usize>().unwrap_or(0);
-    (0..count)
+    let mut tracks: Vec<Track> = (0..count)
         .filter_map(|i| {
             let prefix = format!("track-list/{i}");
             if get(core, &format!("{prefix}/type")) != kind {
@@ -108,39 +203,7 @@ fn tracks(core: &Handle, kind: &str) -> Vec<Track> {
             let id = get(core, &format!("{prefix}/id"));
             let language = get(core, &format!("{prefix}/lang"));
             let title = get(core, &format!("{prefix}/title"));
-            let codec = get(core, &format!("{prefix}/codec"));
-            let external = get(core, &format!("{prefix}/external")) == "yes";
-            let default = get(core, &format!("{prefix}/default")) == "yes";
-            let detail = [
-                match language.as_str() {
-                    "" if !title.is_empty() => String::new(),
-                    "" => "Sin idioma".into(),
-                    "spa" | "es" => "Español".into(),
-                    "eng" | "en" => "Inglés".into(),
-                    _ => language.clone(),
-                },
-                title.clone(),
-                codec.to_uppercase(),
-                if kind == "audio" {
-                    get(core, &format!("{prefix}/demux-channels"))
-                } else {
-                    String::new()
-                },
-                if default {
-                    "Por defecto".into()
-                } else {
-                    String::new()
-                },
-                if external {
-                    "Externo".into()
-                } else {
-                    String::new()
-                },
-            ]
-            .into_iter()
-            .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>()
-            .join(" · ");
+            let detail = track_language(&language, &title);
             Some(Track {
                 detail,
                 label: format!(
@@ -159,7 +222,13 @@ fn tracks(core: &Handle, kind: &str) -> Vec<Track> {
                 id,
             })
         })
-        .collect()
+        .collect();
+    let mut labels: Vec<_> = tracks.iter().map(|track| track.detail.clone()).collect();
+    number_duplicate_languages(&mut labels);
+    for (track, label) in tracks.iter_mut().zip(labels) {
+        track.detail = label;
+    }
+    tracks
 }
 pub fn inspect(path: &str, audio_language: u32, subtitle_language: u32) -> Result<State, String> {
     let raw = unsafe { mpv_create() };
@@ -331,6 +400,8 @@ impl Player {
             }
         });
         Ok(Self {
+            profile_state: Default::default(),
+            profile_target: Default::default(),
             core,
             sender,
             state,
@@ -350,10 +421,70 @@ impl Player {
             .sender
             .send(args.iter().map(|s| s.to_string()).collect());
     }
-    pub fn load_at(&self, path: &str, seconds: f64) {
+    pub fn profile_target(&self) -> String {
+        self.profile_target.borrow().clone()
+    }
+    pub fn profile_name(&self, kind: &str) -> String {
+        self.profile_state
+            .borrow()
+            .get(kind)
+            .map(|p| p.0.clone())
+            .unwrap_or_default()
+    }
+    pub fn apply_av_profile(
+        &self,
+        kind: &str,
+        profile: Option<&crate::profiles::Profile>,
+    ) -> Result<(), String> {
+        if self.core.1.load(Ordering::Acquire) {
+            return Err("Player closed".into());
+        }
+        if let Some(profile) = profile {
+            crate::profiles::validate(profile)?;
+        }
+        let mut states = self.profile_state.borrow_mut();
+        let (_, mut baseline) = states.get(kind).cloned().unwrap_or_default();
+        let options = profile.map(|p| p.options.clone()).unwrap_or_default();
+        let mut before = std::collections::BTreeMap::new();
+        for key in baseline.keys().chain(options.keys()) {
+            before.insert(key.clone(), profile_get(&self.core, key)?);
+        }
+        for (key, current) in &before {
+            baseline
+                .entry(key.clone())
+                .or_insert_with(|| current.clone());
+        }
+        let mut desired = baseline.clone();
+        desired.extend(options);
+        for (key, value) in desired {
+            if let Err(error) = profile_set(&self.core, &key, &value) {
+                let mut rollback = Vec::new();
+                for (key, value) in &before {
+                    if let Err(e) = profile_set(&self.core, key, value) {
+                        rollback.push(e);
+                    }
+                }
+                return Err(if rollback.is_empty() {
+                    error
+                } else {
+                    format!("{error}; restore: {}", rollback.join(", "))
+                });
+            }
+        }
+        if let Some(profile) = profile {
+            states.insert(kind.into(), (profile.name.clone(), baseline));
+        } else {
+            states.remove(kind);
+        }
+        Ok(())
+    }
+    pub fn load_at(&self, path: &str, seconds: f64) -> Result<(), String> {
+        *self.profile_target.borrow_mut() = path.into();
+        let restored = crate::profiles::restore_for_title(self, path);
         let start = format!("start={},aid=auto,sid=auto", seconds.max(0.0));
         self.command(&["loadfile", path, "replace", "-1", &start]);
         self.command(&["set", "pause", "no"]);
+        restored
     }
     pub fn cast_track(&self, kind: &str) -> (i64, String) {
         let property = if kind == "audio" { "aid" } else { "sid" };
@@ -519,5 +650,104 @@ impl Drop for Renderer {
             mpv_render_context_set_update_callback(self.context, None, ptr::null_mut());
             mpv_render_context_free(self.context);
         }
+    }
+}
+
+#[cfg(test)]
+mod av_profile_tests {
+    use super::*;
+    #[test]
+    fn switches_profiles_restores_baseline_and_keeps_audio_separate() {
+        let player = Player::new().unwrap();
+        let original = profile_get(&player.core, "brightness").unwrap();
+        let contrast = profile_get(&player.core, "contrast").unwrap();
+        let p = crate::profiles::Profile {
+            name: "cinema".into(),
+            kind: "video".into(),
+            options: [
+                ("brightness".into(), "15".into()),
+                ("contrast".into(), "10".into()),
+            ]
+            .into(),
+        };
+        player.apply_av_profile("video", Some(&p)).unwrap();
+        assert_eq!(
+            profile_get(&player.core, "brightness")
+                .unwrap()
+                .parse::<f64>()
+                .unwrap(),
+            15.0
+        );
+        let audio = crate::profiles::Profile {
+            name: "audio".into(),
+            kind: "audio".into(),
+            options: [
+                ("replaygain-preamp".into(), "3".into()),
+                ("af".into(), "lavfi=[loudnorm]".into()),
+            ]
+            .into(),
+        };
+        player.apply_av_profile("audio", Some(&audio)).unwrap();
+        let next = crate::profiles::Profile {
+            name: "second".into(),
+            kind: "video".into(),
+            options: [("brightness".into(), "5".into())].into(),
+        };
+        player.apply_av_profile("video", Some(&next)).unwrap();
+        assert_eq!(profile_get(&player.core, "contrast").unwrap(), contrast);
+        assert_eq!(
+            profile_get(&player.core, "replaygain-preamp").unwrap(),
+            "3.000000"
+        );
+        let mut invalid = next.clone();
+        invalid
+            .options
+            .insert("brightness".into(), "not-a-number".into());
+        assert!(player.apply_av_profile("video", Some(&invalid)).is_err());
+        assert_eq!(
+            profile_get(&player.core, "brightness")
+                .unwrap()
+                .parse::<f64>()
+                .unwrap(),
+            5.0
+        );
+        player.apply_av_profile("video", None).unwrap();
+        assert_eq!(profile_get(&player.core, "brightness").unwrap(), original);
+        player.apply_av_profile("audio", None).unwrap();
+        assert_eq!(profile_get(&player.core, "af").unwrap(), "");
+        player.shutdown();
+    }
+}
+
+#[cfg(test)]
+mod track_language_tests {
+    #[test]
+    fn labels_only_show_language() {
+        for (language, title, expected) in [
+            ("eng", "Surround · AAC · 5.1", "Inglés"),
+            ("", "spa.srt", "Español"),
+            ("und", "English", "Inglés"),
+            ("Sin idioma", "Sin idioma · aac", "Sin idioma"),
+            ("", "Surround", "Sin idioma"),
+            ("spa", "Español · Por defecto · Externo", "Español"),
+        ] {
+            assert_eq!(super::track_language(language, title), expected);
+        }
+    }
+}
+
+#[cfg(test)]
+mod numbered_language_tests {
+    #[test]
+    fn numbers_only_repeated_languages_in_track_order() {
+        let mut labels = ["Inglés", "Español", "Inglés", "Francés", "Español"].map(str::to_string);
+        super::number_duplicate_languages(&mut labels);
+        assert_eq!(
+            labels,
+            ["Inglés 1", "Español 1", "Inglés 2", "Francés", "Español 2"]
+        );
+        let mut single = ["Inglés".to_string()];
+        super::number_duplicate_languages(&mut single);
+        assert_eq!(single, ["Inglés"]);
     }
 }

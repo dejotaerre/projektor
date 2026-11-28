@@ -8,6 +8,7 @@ mod imp {
     #[derive(Default)]
     pub struct TopBackdrop {
         pub texture: OnceCell<gdk::Texture>,
+        pub background: OnceCell<gdk::Texture>,
         pub featured: Cell<bool>,
     }
     #[glib::object_subclass]
@@ -66,9 +67,8 @@ mod imp {
                 // Prolonga los colores de la imagen sin ampliar en exceso el encuadre principal.
                 let bw = texture.width() as f64 * cover;
                 let bh = texture.height() as f64 * cover;
-                snapshot.push_blur(24.0);
                 snapshot.append_texture(
-                    texture,
+                    self.background.get().unwrap_or(texture),
                     &gtk::graphene::Rect::new(
                         ((width - bw) / 2.0) as f32,
                         ((height - bh) / 2.0) as f32,
@@ -76,7 +76,6 @@ mod imp {
                         bh as f32,
                     ),
                 );
-                snapshot.pop();
                 snapshot.push_mask(gtk::gsk::MaskMode::Alpha);
                 let x = (width - w) as f32;
                 snapshot.append_linear_gradient(
@@ -119,9 +118,12 @@ glib::wrapper! {
     pub struct TopBackdrop(ObjectSubclass<imp::TopBackdrop>) @implements gdk::Paintable;
 }
 impl TopBackdrop {
-    pub fn new(texture: gdk::Texture, featured: bool) -> Self {
+    pub fn new(texture: gdk::Texture, background: Option<gdk::Texture>, featured: bool) -> Self {
         let object: Self = glib::Object::new();
         object.imp().texture.set(texture).unwrap();
+        if let Some(background) = background {
+            object.imp().background.set(background).unwrap();
+        }
         object.imp().featured.set(featured);
         object
     }

@@ -492,8 +492,8 @@
     "pt_BR": "Buscando dispositivos…"
   },
   "IP del Chromecast": {
-    "en": "Chromecast IP address",
-    "pt_BR": "Endereço IP do Chromecast"
+    "en": "Chromecast IP",
+    "pt_BR": "IP do Chromecast"
   },
   "Leyendo pistas de audio…": {
     "en": "Reading audio tracks…",
@@ -1731,10 +1731,6 @@
     "en": "{} videos scanned. Folders with issues: {}",
     "pt_BR": "{} vídeos verificados. Pastas com problemas: {}"
   },
-  "BIBLIOTECA LOCAL": {
-    "en": "LOCAL LIBRARY",
-    "pt_BR": "BIBLIOTECA LOCAL"
-  },
   "TU BIBLIOTECA": {
     "en": "YOUR LIBRARY",
     "pt_BR": "SUA BIBLIOTECA"
@@ -1938,5 +1934,445 @@
   "Calificaciones actualizadas. Cada tanda consulta hasta 100 títulos; los datos recientes se reutilizan.": {
     "en": "Ratings updated. Each batch queries up to 100 titles; recent results are reused.",
     "pt_BR": "Avaliações atualizadas. Cada lote consulta até 100 títulos; os resultados recentes são reutilizados."
+  },
+  "Perfiles": {
+    "en": "Profiles",
+    "pt_BR": "Perfis"
+  },
+  "Perfiles de video y audio": {
+    "en": "Video and audio profiles",
+    "pt_BR": "Perfis de vídeo e áudio"
+  },
+  "Perfil de video": {
+    "en": "Video profile",
+    "pt_BR": "Perfil de vídeo"
+  },
+  "Perfil de audio": {
+    "en": "Audio profile",
+    "pt_BR": "Perfil de áudio"
+  },
+  "Perfil activo": {
+    "en": "Active profile",
+    "pt_BR": "Perfil ativo"
+  },
+  "Sin perfil": {
+    "en": "No profile",
+    "pt_BR": "Sem perfil"
+  },
+  "Aplicar perfil": {
+    "en": "Apply profile",
+    "pt_BR": "Aplicar perfil"
+  },
+  "Administrar perfiles": {
+    "en": "Manage profiles",
+    "pt_BR": "Gerenciar perfis"
+  },
+  "Crear perfil de video": {
+    "en": "Create video profile",
+    "pt_BR": "Criar perfil de vídeo"
+  },
+  "Crear perfil de audio": {
+    "en": "Create audio profile",
+    "pt_BR": "Criar perfil de áudio"
+  },
+  "Editar perfil": {
+    "en": "Edit profile",
+    "pt_BR": "Editar perfil"
+  },
+  "Nombre del perfil": {
+    "en": "Profile name",
+    "pt_BR": "Nome do perfil"
+  },
+  "Guardar perfil": {
+    "en": "Save profile",
+    "pt_BR": "Salvar perfil"
+  },
+  "Importar mpv.conf": {
+    "en": "Import mpv.conf",
+    "pt_BR": "Importar mpv.conf"
+  },
+  "Importar perfiles": {
+    "en": "Import profiles",
+    "pt_BR": "Importar perfis"
+  },
+  "Ingresá un nombre y al menos un ajuste.": {
+    "en": "Enter a name and at least one setting.",
+    "pt_BR": "Insira um nome e pelo menos um ajuste."
+  },
+  "Ajuste no compatible": {
+    "en": "Unsupported setting",
+    "pt_BR": "Ajuste incompatível"
+  },
+  "Sintaxis de mpv.conf no compatible": {
+    "en": "Unsupported mpv.conf syntax",
+    "pt_BR": "Sintaxe de mpv.conf incompatível"
+  },
+  "El archivo de perfiles es demasiado grande.": {
+    "en": "The profile file is too large.",
+    "pt_BR": "O arquivo de perfis é muito grande."
+  },
+  "Omitido": {
+    "en": "Skipped",
+    "pt_BR": "Ignorado"
+  },
+  "Herencia circular de perfiles.": {
+    "en": "Circular profile inheritance.",
+    "pt_BR": "Herança circular de perfis."
+  },
+  "Perfil referenciado no disponible": {
+    "en": "Referenced profile is unavailable",
+    "pt_BR": "Perfil referenciado indisponível"
+  },
+  "Brillo": {
+    "en": "Brightness",
+    "pt_BR": "Brilho"
+  },
+  "Contraste": {
+    "en": "Contrast",
+    "pt_BR": "Contraste"
+  },
+  "Saturación": {
+    "en": "Saturation",
+    "pt_BR": "Saturação"
+  },
+  "Gamma": {
+    "en": "Gamma",
+    "pt_BR": "Gama"
+  },
+  "Tono": {
+    "en": "Hue",
+    "pt_BR": "Matiz"
+  },
+  "Preamplificación ReplayGain (dB)": {
+    "en": "ReplayGain preamp (dB)",
+    "pt_BR": "Pré-amplificação ReplayGain (dB)"
+  },
+  "Opciones de mpv": {
+    "en": "mpv options",
+    "pt_BR": "Opções do mpv"
+  },
+  "Un ajuste por línea: opción=valor. Los controles de arriba tienen prioridad. Dejá vacío lo que no quieras modificar.": {
+    "en": "One setting per line: option=value. Controls above take precedence. Leave settings blank to keep them unchanged.",
+    "pt_BR": "Um ajuste por linha: opção=valor. Os controles acima têm prioridade. Deixe em branco o que não quiser alterar."
+  },
+  "El perfil debe contener ajustes de un solo tipo.": {
+    "en": "A profile must contain settings of a single type.",
+    "pt_BR": "Um perfil deve conter ajustes de um único tipo."
+  },
+  "Ya existe un perfil con ese nombre.": {
+    "en": "A profile with that name already exists.",
+    "pt_BR": "Já existe um perfil com esse nome."
+  },
+  "Seleccioná un archivo local.": {
+    "en": "Select a local file.",
+    "pt_BR": "Selecione um arquivo local."
+  },
+  "Se importará una copia. El archivo original no se modifica. Los nombres repetidos reciben un sufijo.": {
+    "en": "A copy will be imported. The original file is not modified. Duplicate names receive a suffix.",
+    "pt_BR": "Uma cópia será importada. O arquivo original não será alterado. Nomes repetidos recebem um sufixo."
+  },
+  "Se aplican al reproductor local durante esta sesión. No modifican la transmisión al TV. Sin perfil restaura los ajustes anteriores.": {
+    "en": "Profiles apply to local playback for this session. They do not affect TV casting. No profile restores previous settings.",
+    "pt_BR": "Os perfis são aplicados à reprodução local nesta sessão. Não afetam a transmissão para a TV. Sem perfil restaura os ajustes anteriores."
+  },
+  "Reducir bandas de color": {
+    "en": "Reduce color banding",
+    "pt_BR": "Reduzir faixas de cor"
+  },
+  "Escalado de imagen": {
+    "en": "Image scaling",
+    "pt_BR": "Escalonamento de imagem"
+  },
+  "Mapeo de tonos HDR": {
+    "en": "HDR tone mapping",
+    "pt_BR": "Mapeamento de tons HDR"
+  },
+  "Canales de salida": {
+    "en": "Output channels",
+    "pt_BR": "Canais de saída"
+  },
+  "Normalizar mezcla a estéreo": {
+    "en": "Normalize stereo downmix",
+    "pt_BR": "Normalizar mixagem estéreo"
+  },
+  "No cambiar": {
+    "en": "Keep unchanged",
+    "pt_BR": "Não alterar"
+  },
+  "Durante la reproducción, la elección se guarda para esta película o episodio. Al abrir otro título se restauran sus propios perfiles. Sin perfil también se recuerda. Solo reproducción local.": {
+    "en": "During playback, your selection is saved for this movie or episode. Opening another title restores its own profiles. No profile is also remembered. Local playback only.",
+    "pt_BR": "Durante a reprodução, sua escolha é salva para este filme ou episódio. Ao abrir outro título, os próprios perfis dele são restaurados. Sem perfil também é lembrado. Somente reprodução local."
+  },
+  "Perfil guardado no disponible": {
+    "en": "Saved profile unavailable",
+    "pt_BR": "Perfil salvo indisponível"
+  },
+  "Esperá a que termine de abrirse el título.": {
+    "en": "Wait for the title to finish opening.",
+    "pt_BR": "Aguarde o título terminar de abrir."
+  },
+  "Perfil aplicado, pero no se pudo recordar la elección": {
+    "en": "Profile applied, but the selection could not be saved",
+    "pt_BR": "Perfil aplicado, mas não foi possível salvar a escolha"
+  },
+  "Cine": {
+    "en": "Cinema",
+    "pt_BR": "Cinema"
+  },
+  "Mejorar diálogos": {
+    "en": "Enhance dialogue",
+    "pt_BR": "Melhorar diálogos"
+  },
+  "Modo nocturno": {
+    "en": "Night mode",
+    "pt_BR": "Modo noturno"
+  },
+  "Los cambios se aplican a todos los títulos que usan este perfil.": {
+    "en": "Changes apply to all titles using this profile.",
+    "pt_BR": "As alterações se aplicam a todos os títulos que usam este perfil."
+  },
+  "Durante la reproducción, la elección se guarda para esta película o episodio. Al abrir otro título se restauran sus propios perfiles. Sin perfil también se recuerda. Se aplica en la PC y al transmitir; los ajustes no compatibles con Chromecast se informan al iniciar.": {
+    "en": "During playback, choices are saved for this movie or episode. Each title restores its own profiles, including no profile. Applies on the PC and when casting; options unsupported by Chromecast are reported at startup.",
+    "pt_BR": "Durante a reprodução, a escolha é salva para este filme ou episódio. Cada título restaura seus próprios perfis, incluindo Sem perfil. Aplica-se no PC e na transmissão; ajustes incompatíveis com Chromecast são informados ao iniciar."
+  },
+  "{} · {} títulos": {
+    "en": "{} · {} titles",
+    "pt_BR": "{} · {} títulos"
+  },
+  "No hay películas ni series con esta participación en tu biblioteca.": {
+    "en": "No movies or TV shows with this credit in your library.",
+    "pt_BR": "Não há filmes ou séries com esta participação na sua biblioteca."
+  },
+  "Configuración de carruseles no válida.": {
+    "en": "Invalid carousel configuration.",
+    "pt_BR": "Configuração de carrosséis inválida."
+  },
+  "Mostrar en Inicio": {
+    "en": "Show on Home",
+    "pt_BR": "Mostrar no Início"
+  },
+  "Subir": {
+    "en": "Move up",
+    "pt_BR": "Mover para cima"
+  },
+  "Bajar": {
+    "en": "Move down",
+    "pt_BR": "Mover para baixo"
+  },
+  "Quitar carrusel": {
+    "en": "Remove carousel",
+    "pt_BR": "Remover carrossel"
+  },
+  "Carruseles de Inicio": {
+    "en": "Home carousels",
+    "pt_BR": "Carrosséis do Início"
+  },
+  "Elegí cuáles mostrar y usá las flechas para ordenarlos. Los carruseles sin contenido se ocultan automáticamente.": {
+    "en": "Choose which ones to show and use the arrows to reorder them. Empty carousels are hidden automatically.",
+    "pt_BR": "Escolha quais mostrar e use as setas para ordená-los. Carrosséis sem conteúdo são ocultados automaticamente."
+  },
+  "Agregar carrusel": {
+    "en": "Add carousel",
+    "pt_BR": "Adicionar carrossel"
+  },
+  "Guardar carruseles": {
+    "en": "Save carousels",
+    "pt_BR": "Salvar carrosséis"
+  },
+  "Carruseles guardados.": {
+    "en": "Carousels saved.",
+    "pt_BR": "Carrosséis salvos."
+  },
+  "Cargando…": {
+    "en": "Loading…",
+    "pt_BR": "Carregando…"
+  },
+  "Elevación (0 = abajo)": {
+    "en": "Elevation (0 = bottom)",
+    "pt_BR": "Elevação (0 = embaixo)"
+  },
+  "Aumentá el valor para subir los subtítulos. En Chromecast se aplica al iniciar la transmisión.": {
+    "en": "Increase the value to raise subtitles. On Chromecast it applies when starting the cast.",
+    "pt_BR": "Aumente o valor para subir as legendas. No Chromecast, aplica-se ao iniciar a transmissão."
+  },
+  "Elevación de subtítulos": {
+    "en": "Subtitle elevation",
+    "pt_BR": "Elevação das legendas"
+  },
+  "Guardar para este título": {
+    "en": "Save for this title",
+    "pt_BR": "Salvar para este título"
+  },
+  "Elevación guardada para este título. Se usará en la PC y al iniciar la transmisión.": {
+    "en": "Elevation saved for this title. Used on the PC and when starting the cast.",
+    "pt_BR": "Elevação salva para este título. Será usada no PC e ao iniciar a transmissão."
+  },
+  "Elevación de subtítulos: {}": {
+    "en": "Subtitle elevation: {}",
+    "pt_BR": "Elevação das legendas: {}"
+  },
+  "Subtítulos: S cambia pista · R sube · T baja · Shift acelera": {
+    "en": "Subtitles: S changes track · R raises · T lowers · Shift accelerates",
+    "pt_BR": "Legendas: S troca a faixa · R sobe · T desce · Shift acelera"
+  },
+  "Francés": {
+    "en": "French",
+    "pt_BR": "Francês"
+  },
+  "Alemán": {
+    "en": "German",
+    "pt_BR": "Alemão"
+  },
+  "Italiano": {
+    "en": "Italian",
+    "pt_BR": "Italiano"
+  },
+  "Japonés": {
+    "en": "Japanese",
+    "pt_BR": "Japonês"
+  },
+  "Inglés {}": {
+    "en": "English {}",
+    "pt_BR": "Inglês {}"
+  },
+  "Español {}": {
+    "en": "Spanish {}",
+    "pt_BR": "Espanhol {}"
+  },
+  "Portugués {}": {
+    "en": "Portuguese {}",
+    "pt_BR": "Português {}"
+  },
+  "Francés {}": {
+    "en": "French {}",
+    "pt_BR": "Francês {}"
+  },
+  "Alemán {}": {
+    "en": "German {}",
+    "pt_BR": "Alemão {}"
+  },
+  "Italiano {}": {
+    "en": "Italian {}",
+    "pt_BR": "Italiano {}"
+  },
+  "Japonés {}": {
+    "en": "Japanese {}",
+    "pt_BR": "Japonês {}"
+  },
+  "Sin idioma {}": {
+    "en": "Unknown language {}",
+    "pt_BR": "Idioma desconhecido {}"
+  },
+  "Atajos del reproductor": {
+    "en": "Player shortcuts",
+    "pt_BR": "Atalhos do reprodutor"
+  },
+  "Pausar o reanudar": {
+    "en": "Pause or resume",
+    "pt_BR": "Pausar ou retomar"
+  },
+  "Espacio / K": {
+    "en": "Space / K",
+    "pt_BR": "Espaço / K"
+  },
+  "Retroceder / avanzar 10 segundos": {
+    "en": "Seek backward / forward 10 seconds",
+    "pt_BR": "Retroceder / avançar 10 segundos"
+  },
+  "Retroceder / avanzar 30 segundos": {
+    "en": "Seek backward / forward 30 seconds",
+    "pt_BR": "Retroceder / avançar 30 segundos"
+  },
+  "Entrar o salir de pantalla completa": {
+    "en": "Toggle fullscreen",
+    "pt_BR": "Entrar ou sair da tela cheia"
+  },
+  "Subir / bajar volumen": {
+    "en": "Volume up / down",
+    "pt_BR": "Aumentar / diminuir volume"
+  },
+  "Silenciar o restaurar sonido": {
+    "en": "Mute or unmute",
+    "pt_BR": "Silenciar ou restaurar som"
+  },
+  "Pista siguiente / anterior": {
+    "en": "Next / previous track",
+    "pt_BR": "Próxima faixa / faixa anterior"
+  },
+  "Subir / bajar subtítulos": {
+    "en": "Raise / lower subtitles",
+    "pt_BR": "Subir / baixar legendas"
+  },
+  "Subir / bajar subtítulos más rápido": {
+    "en": "Raise / lower subtitles faster",
+    "pt_BR": "Subir / baixar legendas mais rápido"
+  },
+  "Ratón": {
+    "en": "Mouse",
+    "pt_BR": "Mouse"
+  },
+  "Pausar o reanudar sobre el video": {
+    "en": "Pause or resume on the video",
+    "pt_BR": "Pausar ou retomar sobre o vídeo"
+  },
+  "Pantalla completa sobre el video": {
+    "en": "Fullscreen on the video",
+    "pt_BR": "Tela cheia sobre o vídeo"
+  },
+  "Clic": {
+    "en": "Click",
+    "pt_BR": "Clique"
+  },
+  "Doble clic": {
+    "en": "Double-click",
+    "pt_BR": "Clique duplo"
+  },
+  "Abrir esta ayuda": {
+    "en": "Open this help",
+    "pt_BR": "Abrir esta ajuda"
+  },
+  "Cerrar esta ayuda": {
+    "en": "Close this help",
+    "pt_BR": "Fechar esta ajuda"
+  },
+  "Retroceder 10 segundos (← / J)": {
+    "en": "Seek backward 10 seconds (← / J)",
+    "pt_BR": "Retroceder 10 segundos (← / J)"
+  },
+  "Avanzar 10 segundos (→ / L)": {
+    "en": "Seek forward 10 seconds (→ / L)",
+    "pt_BR": "Avançar 10 segundos (→ / L)"
+  },
+  "Pausar o reanudar (Espacio / K)": {
+    "en": "Pause or resume (Space / K)",
+    "pt_BR": "Pausar ou retomar (Espaço / K)"
+  },
+  "Atajos del reproductor (F1 / ?)": {
+    "en": "Player shortcuts (F1 / ?)",
+    "pt_BR": "Atalhos do reprodutor (F1 / ?)"
+  },
+  "Volumen (↑ / ↓) · Silenciar (M)": {
+    "en": "Volume (↑ / ↓) · Mute (M)",
+    "pt_BR": "Volume (↑ / ↓) · Silenciar (M)"
+  },
+  "Ayuda": {
+    "en": "Help",
+    "pt_BR": "Ajuda"
+  },
+  "Subtítulos: S cambia pista · Ctrl+↑ sube · Ctrl+↓ baja · R/T también": {
+    "en": "Subtitles: S changes track · Ctrl+↑ raises · Ctrl+↓ lowers · R/T also work",
+    "pt_BR": "Legendas: S muda a faixa · Ctrl+↑ sobe · Ctrl+↓ desce · R/T também"
+  },
+  "Original": {
+    "en": "Original",
+    "pt_BR": "Original"
+  },
+  "Relación de aspecto: {}": {
+    "en": "Aspect ratio: {}",
+    "pt_BR": "Proporção da imagem: {}"
+  },
+  "Relación de aspecto siguiente / anterior": {
+    "en": "Next / previous aspect ratio",
+    "pt_BR": "Próxima proporção / proporção anterior"
   }
 }

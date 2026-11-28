@@ -358,9 +358,13 @@ fn show_dialog(
                             .and_then(|selection| selected_index(&tracks, "subtitle", selection));
                         for track in tracks {
                             let id = track["index"].as_i64().unwrap_or(-1);
-                            let label = track["label"].as_str().unwrap_or("Sin nombre").to_string();
+                            let raw_label = track["label"].as_str().unwrap_or("");
+                            let label = crate::mpv::track_language(
+                                raw_label.split(" · ").next().unwrap_or(""),
+                                raw_label,
+                            );
                             if track["kind"] == "audio" {
-                                if label.starts_with("spa") || label.starts_with("es ·") {
+                                if label == "Español" {
                                     preferred = sounds.len() as u32;
                                 }
                                 sounds.push(label);
@@ -374,6 +378,8 @@ fn show_dialog(
                             sounds.push("Sin audio".into());
                             audio_ids.borrow_mut().push(-1);
                         }
+                        crate::mpv::number_duplicate_languages(&mut sounds);
+                        crate::mpv::number_duplicate_languages(&mut subs);
                         audio.set_model(Some(&crate::i18n::strings(
                             &sounds.iter().map(String::as_str).collect::<Vec<_>>(),
                         )));
