@@ -2857,6 +2857,22 @@ pub fn build(
                         body.append(&shelf(heading, &items, &images, &nav, &play));
                     }
                 }
+                let mut music_videos: Vec<_> = c
+                    .items
+                    .iter()
+                    .filter(|i| i.media_category == "MusicVideo")
+                    .cloned()
+                    .collect();
+                music_videos.sort_by_key(|i| (i.kind != "BoxSet", i.name.to_lowercase()));
+                if !music_videos.is_empty() {
+                    body.append(&shelf(
+                        "Videos musicales",
+                        &music_videos,
+                        &images,
+                        &nav,
+                        &play,
+                    ));
+                }
                 let mut genres = std::collections::BTreeMap::<String, Vec<Item>>::new();
                 for item in c
                     .items
