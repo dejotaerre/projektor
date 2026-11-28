@@ -2846,13 +2846,17 @@ pub fn build(
                 update_resume();
                 let latest = latest_movies(&c.items);
                 body.append(&shelf("Últimas novedades", &latest, &images, &nav, &play));
-                let sets: Vec<_> = c
-                    .items
-                    .iter()
-                    .filter(|i| i.kind == "BoxSet" || i.kind == "Series")
-                    .cloned()
-                    .collect();
-                body.append(&shelf("Colecciones", &sets, &images, &nav, &play));
+                for (heading, kind) in [("Sagas", "BoxSet"), ("Series", "Series")] {
+                    let items: Vec<_> = c
+                        .items
+                        .iter()
+                        .filter(|i| i.kind == kind && i.media_category != "MusicVideo")
+                        .cloned()
+                        .collect();
+                    if !items.is_empty() {
+                        body.append(&shelf(heading, &items, &images, &nav, &play));
+                    }
+                }
                 let mut genres = std::collections::BTreeMap::<String, Vec<Item>>::new();
                 for item in c
                     .items

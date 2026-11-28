@@ -305,6 +305,8 @@ def query(db, parent=None):
         for row in db.execute('SELECT * FROM collections ORDER BY name COLLATE NOCASE'):
             item = json.loads(row['data'])
             item['ChildCount'] = db.execute('SELECT COUNT(*) FROM collection_members cm JOIN media m ON m.path=cm.path WHERE cm.collection_id=?',(row['id'],)).fetchone()[0]
+            music_videos = db.execute("SELECT COUNT(*) FROM collection_members cm JOIN media m ON m.path=cm.path JOIN folders f ON f.id=m.folder_id WHERE cm.collection_id=? AND f.category='musicvideos'",(row['id'],)).fetchone()[0]
+            if music_videos and music_videos == item['ChildCount']: item['MediaCategory'] = 'MusicVideo'
             if item['ChildCount']: items.append(item)
     config = Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'projektor/settings.json'
     try: language=json.loads(config.read_text()).get('title_language',0)
