@@ -1773,18 +1773,25 @@ fn detail_actions(item: &Item, play: &Play, management: &gtk::Popover) -> gtk::B
     }
     for source in ["IMDb", "Rotten Tomatoes"] {
         if let Some(rating) = item.source_ratings.get(source) {
-            let text = if source == "IMDb" {
-                format!("IMDb {rating:.1}/10")
+            if source == "IMDb" {
+                let badge = label(&format!("IMDb {rating:.1}/10"), "detail-rating");
+                badge.add_css_class("rating-imdb");
+                metadata_row.append(&badge);
             } else {
-                format!("Rotten Tomatoes {rating:.0}%")
-            };
-            let badge = label(&text, "detail-rating");
-            badge.add_css_class(if source == "IMDb" {
-                "rating-imdb"
-            } else {
-                "rating-critics"
-            });
-            metadata_row.append(&badge);
+                let badge = gtk::Box::new(gtk::Orientation::Horizontal, 5);
+                badge.set_valign(gtk::Align::Center);
+                badge.set_tooltip_text(Some(&format!("Rotten Tomatoes · {rating:.0}%")));
+                let pixbuf = gtk::gdk_pixbuf::Pixbuf::from_read(std::io::Cursor::new(
+                    include_bytes!("../resources/tomato.svg"),
+                ))
+                .expect("embedded tomato SVG");
+                let icon =
+                    gtk::Image::from_paintable(Some(&gtk::gdk::Texture::for_pixbuf(&pixbuf)));
+                icon.set_pixel_size(20);
+                badge.append(&icon);
+                badge.append(&label(&format!("{rating:.0}%"), "rating-critics"));
+                metadata_row.append(&badge);
+            }
         }
     }
     title.append(&metadata_row);

@@ -112,4 +112,4 @@ popover.title-menu {
 }
 
 .rating-imdb { color: #f5c518; }
-.rating-critics { color: #ef806e; }
+.rating-critics { color: #eeeeef; font-size: 16px; font-weight: 600; }
