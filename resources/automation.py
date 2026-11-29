@@ -9,28 +9,107 @@ def subtitle_config():
     try: return json.loads(path.read_text())
     except FileNotFoundError: return {}
 
-def subtitle_api(endpoint, params=None, body=None):
+def subtitle_session_path():
+    return Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'projektor/opensubtitles-session.json'
+
+def subtitle_session():
+    try: return json.loads(subtitle_session_path().read_text())
+    except (FileNotFoundError, ValueError): return {}
+
+def save_subtitle_session(value):
+    path=subtitle_session_path();path.parent.mkdir(parents=True,exist_ok=True)
+    fd,temp=tempfile.mkstemp(dir=path.parent,prefix='.os-session-')
+    try:
+        os.fchmod(fd,0o600)
+        with os.fdopen(fd,'w') as output:json.dump(value,output)
+        os.replace(temp,path)
+    finally:
+        if os.path.exists(temp):os.unlink(temp)
+
+def subtitle_api(endpoint, params=None, body=None, anonymous=False, method=None):
     key = subtitle_config().get('key','')
     if not key: raise ValueError('Falta configurar la clave de OpenSubtitles.')
-    url = 'https://api.opensubtitles.com/api/v1/'+endpoint
+    session = {} if anonymous else subtitle_session()
+    host = session.get('base_url','api.opensubtitles.com')
+    if host not in ('api.opensubtitles.com','vip-api.opensubtitles.com'):
+        raise ValueError('Servidor de OpenSubtitles no válido. Volvé a iniciar sesión.')
+    url = 'https://'+host+'/api/v1/'+endpoint
     if params: url += '?'+urllib.parse.urlencode(sorted(params.items()))
     headers = {'Api-Key':key,'User-Agent':'Projektor v0.1','Accept':'application/json'}
+    if session.get('token'): headers['Authorization']='Bearer '+session['token']
     data = None
     if body is not None: data=json.dumps(body).encode();headers['Content-Type']='application/json'
     try:
-        with urllib.request.urlopen(urllib.request.Request(url,data=data,headers=headers),timeout=20) as response:
+        with urllib.request.urlopen(urllib.request.Request(url,data=data,headers=headers,method=method),timeout=20) as response:
             return json.loads(response.read(4_000_000))
     except urllib.error.HTTPError as error:
-        messages={401:'Clave de OpenSubtitles no válida.',403:'OpenSubtitles rechazó la clave.',406:'Se agotó el cupo de subtítulos.',429:'OpenSubtitles pidió esperar antes de continuar.'}
-        raise ValueError(messages.get(error.code,'OpenSubtitles no está disponible.')) from None
+        try: details=json.loads(error.read(16384))
+        except (ValueError,OSError): details={}
+        if not isinstance(details,dict): details={}
+        message=str(details.get('message','')).lower()
+        if error.code==406 or details.get('remaining')==0 or any(word in message for word in ('quota','download limit','download count','download quota','downloads exceeded','allowed downloads','downloaded your allowed')):
+            explanation='Se agotó el cupo de descargas de OpenSubtitles. Esperá a que se renueve o revisá tu cuenta.'
+        elif error.code==401:
+            explanation=('Usuario o contraseña incorrectos.' if endpoint=='login' else
+                'La sesión de OpenSubtitles venció. Volvé a iniciar sesión.' if session.get('token') else 'Clave de OpenSubtitles no válida.')
+        elif error.code==403:
+            explanation='OpenSubtitles denegó el acceso. Revisá el estado de tu cuenta y los permisos de la clave API.'
+        elif error.code==429: explanation='Demasiadas solicitudes a OpenSubtitles. Esperá antes de volver a intentar.'
+        elif error.code>=500: explanation='OpenSubtitles tiene un problema temporal. Intentá más tarde.'
+        else: explanation='OpenSubtitles no pudo completar la solicitud.'
+        # No mostrar respuestas crudas que puedan incluir credenciales o enlaces privados.
+        raise ValueError(explanation+' (HTTP '+str(error.code)+')') from None
     except (OSError,ValueError): raise ValueError('No se pudo conectar con OpenSubtitles.') from None
+
+def subtitle_file(link):
+    url=urllib.parse.urlparse(link)
+    if url.scheme!='https' or not (url.hostname=='opensubtitles.com' or (url.hostname or '').endswith('.opensubtitles.com')):
+        raise ValueError('Enlace de subtítulos inválido')
+    # El servidor de archivos bloquea el agente predeterminado de urllib (error 1010).
+    request=urllib.request.Request(link,headers={'User-Agent':'Projektor v0.1','Accept':'*/*'})
+    try:
+        with urllib.request.urlopen(request,timeout=30) as response:return response.read(5_000_001)
+    except urllib.error.HTTPError as error:
+        if error.code==403:
+            raise ValueError('El servidor bloqueó el archivo de subtítulos (HTTP 403). La solicitud de descarga pudo consumir cupo; no se reintentó automáticamente.') from None
+        raise ValueError('No se pudo obtener el archivo de subtítulos. HTTP '+str(error.code)) from None
+    except OSError:
+        raise ValueError('Se interrumpió la descarga del archivo de subtítulos. Revisá la conexión.') from None
+
+def subtitle_account_status(refresh=False):
+    session=subtitle_session()
+    result={'authenticated':bool(session.get('token')), 'username':session.get('username','')}
+    if session.get('token'):
+        if refresh:
+            info=subtitle_api('infos/user').get('data',{})
+            result.update({k:info[k] for k in ('remaining_downloads','allowed_downloads','downloads_count','level','vip') if k in info})
+        else:
+            result.update({k:session.get('user',{}).get(k) for k in ('allowed_downloads','level','vip')})
+    return result
 
 def subtitle_command(mode):
     if mode in ('subtitles-list','subtitles-search','subtitles-download'):
         db=connect()
         try: return manual_subtitles(mode,sys.argv[2:],db)
         finally: db.close()
-    if mode=='subtitles-config': return {'configured':bool(subtitle_config().get('key'))}
+    if mode=='subtitles-config': return {'configured':bool(subtitle_config().get('key')), **subtitle_account_status()}
+    if mode=='subtitles-login':
+        credentials=json.load(sys.stdin)
+        username=credentials.get('username','').strip();password=credentials.get('password','')
+        if not username or not password:raise ValueError('Ingresá usuario y contraseña de OpenSubtitles.com.')
+        response=subtitle_api('login',body={'username':username,'password':password},anonymous=True)
+        if not response.get('token') or response.get('base_url') not in ('api.opensubtitles.com','vip-api.opensubtitles.com'):
+            raise ValueError('Respuesta de inicio de sesión no válida.')
+        save_subtitle_session({'token':response['token'],'base_url':response['base_url'],'username':username,'user':response.get('user',{})})
+        try:return subtitle_account_status(refresh=True)
+        except ValueError as error:return {**subtitle_account_status(), 'quota_error':str(error)}
+    if mode=='subtitles-logout':
+        if subtitle_session().get('token'):
+            try:subtitle_api('logout',method='DELETE')
+            except ValueError:pass
+        subtitle_session_path().unlink(missing_ok=True)
+        return subtitle_account_status()
+    if mode=='subtitles-quota':return subtitle_account_status(refresh=True)
     if mode=='subtitles-save':
         key=json.load(sys.stdin).get('key','').strip()
         if not key: key=subtitle_config().get('key','')
@@ -106,7 +185,7 @@ def automatic_subtitle(path):
     download=subtitle_api('download',body={'file_id':matches[0]['files'][0]['file_id'],'sub_format':'srt'})
     url=urllib.parse.urlparse(download['link'])
     if url.scheme!='https' or not (url.hostname=='opensubtitles.com' or (url.hostname or '').endswith('.opensubtitles.com')):raise ValueError('Enlace de subtítulos inválido')
-    with urllib.request.urlopen(download['link'],timeout=30) as response:data=response.read(5_000_001)
+    data=subtitle_file(download['link'])
     if len(data)>5_000_000 or b'-->' not in data:raise ValueError('Subtítulo descargado inválido')
     text=data.decode('utf-8-sig') if data.startswith(b'\xef\xbb\xbf') else None
     if text is None:
@@ -164,6 +243,8 @@ def auto_tick(db, now=None, settle=60):
         except (OSError,ValueError,subprocess.SubprocessError) as error:
             message=str(error) if isinstance(error,ValueError) else 'Archivo incompleto, no disponible o error de lectura'
             db.execute('UPDATE auto_pending SET status=?,next_attempt=? WHERE path=?',(message,now+300,key));db.execute('UPDATE folders SET status=? WHERE id=?',(message,folder['id']));db.commit()
+    sagas = complete_sagas(db)
+    changed = changed or sagas['checked'] > 0
     return {'changed':changed,'pending':db.execute("SELECT count(*) FROM auto_pending WHERE status!='Completado'").fetchone()[0]}
 
 
@@ -228,8 +309,7 @@ def manual_subtitles(mode, args, db):
     url=urllib.parse.urlparse(download['link'])
     if url.scheme!='https' or not (url.hostname=='opensubtitles.com' or (url.hostname or '').endswith('.opensubtitles.com')):
         raise ValueError('Enlace de subtítulos inválido')
-    with urllib.request.urlopen(download['link'],timeout=30) as response:
-        data=response.read(5_000_001)
+    data=subtitle_file(download['link'])
     if len(data)>5_000_000 or b'-->' not in data: raise ValueError('Subtítulo descargado inválido')
     try: text=data.decode('utf-8-sig')
     except UnicodeDecodeError: text=data.decode('cp1252')
@@ -243,4 +323,56 @@ def manual_subtitles(mode, args, db):
     finally:
         os.unlink(temp)
     return {'message':'Subtítulo guardado. Elegilo en la pista de subtítulos al reproducir.',
-            'current':subtitle_inventory(path),'filename':path.name}
+            'current':subtitle_inventory(path),'filename':path.name,
+            'remaining_downloads':download.get('remaining'), 'reset_time':download.get('reset_time_utc')}
+
+
+def prepare_catalog_thumbnails(db):
+    """Prepara imágenes nuevas fuera de la interfaz; los fallos no bloquean el escaneo."""
+    cache = Path(os.environ.get('XDG_CACHE_HOME', str(Path.home()/'.cache')))/'projektor/thumbnails-v1'
+    cache.mkdir(parents=True, exist_ok=True)
+    with (cache/'.prepare.lock').open('a') as guard:
+        try: fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError: return
+        state_path = cache/'.prepared.json'
+        try: state = json.loads(state_path.read_text())
+        except (OSError, ValueError): state = {}
+        done = set(state.get('done', [])); retry = state.get('retry', {})
+        paths = set()
+        def collect(value):
+            if isinstance(value, dict):
+                for v in value.values(): collect(v)
+            elif isinstance(value, list):
+                for v in value: collect(v)
+            elif isinstance(value, str) and Path(value).is_absolute() and len(Path(value).parts) > 2 and Path(value).suffix.lower() in ('.jpg','.jpeg','.png','.webp','.image'):
+                paths.add(value)
+        for table in ('media','collections','metadata_overrides'):
+            for row in db.execute('SELECT data FROM '+table):
+                try: collect(json.loads(row[0]))
+                except (ValueError, TypeError): continue
+        now = time.time()
+        pending = sorted(p for p in paths-done if retry.get(p, 0) <= now)[:128]
+        if not pending: return
+        binary = os.environ.get('PROJEKTOR_EXECUTABLE') or str(Path.home()/'.local/bin/projektor')
+        if not Path(binary).is_file(): return
+        fd, manifest = tempfile.mkstemp(dir=cache, prefix='.pending-', suffix='.json')
+        try:
+            with os.fdopen(fd, 'w') as output: json.dump(pending, output)
+            result = subprocess.run([binary,'--prepare-thumbnails',manifest], capture_output=True,
+                                    text=True, timeout=180, check=True)
+            report = json.loads(result.stdout)
+            if report.get('total') != len(pending): raise ValueError('Informe de miniaturas incompleto')
+            failed = set(report['failed'])
+            done.update(set(pending)-failed)
+            for path in pending:
+                if path in failed: retry[path] = now + 3600
+                else: retry.pop(path, None)
+            fd, temporary = tempfile.mkstemp(dir=cache, prefix='.prepared-')
+            try:
+                with os.fdopen(fd, 'w') as output:
+                    json.dump({'done':sorted(done & paths),'retry':{p:t for p,t in retry.items() if p in paths}}, output)
+                os.replace(temporary,state_path)
+            finally:
+                if os.path.exists(temporary): os.unlink(temporary)
+            print('Miniaturas automáticas: '+str(len(pending)-len(failed))+' preparadas; '+str(len(failed))+' pendientes de reintento', file=sys.stderr)
+        finally: os.unlink(manifest)

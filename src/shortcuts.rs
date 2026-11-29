@@ -13,6 +13,8 @@ pub fn present(parent: &impl IsA<gtk::Widget>) {
             "Reproducción",
             vec![
                 ("Pausar o reanudar", "Espacio / K"),
+                ("Capturar fotograma sin bandas de la ventana", "F12"),
+                ("Capítulo o película siguiente / anterior", "N / P"),
                 ("Retroceder / avanzar 10 segundos", "← / → · J / L"),
                 ("Retroceder / avanzar 30 segundos", "Shift + ← / →"),
                 ("Volver a la biblioteca", "Esc"),
@@ -37,6 +39,8 @@ pub fn present(parent: &impl IsA<gtk::Widget>) {
             "Subtítulos",
             vec![
                 ("Pista siguiente / anterior", "S / Shift + S"),
+                ("Adelantar / retrasar subtítulos 0,1 s", "Z / X"),
+                ("Adelantar / retrasar subtítulos 1 s", "Shift + Z / X"),
                 ("Subir / bajar subtítulos", "Ctrl + ↑ / ↓ · R / T"),
                 ("Subir / bajar subtítulos más rápido", "Shift + R / T"),
             ],

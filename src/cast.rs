@@ -183,7 +183,8 @@ fn show_dialog(
     let device_hosts = Rc::new(RefCell::new(Vec::<String>::new()));
     let setup = gtk::Box::new(gtk::Orientation::Vertical, 8);
     let host = gtk::Entry::builder()
-        .placeholder_text(crate::i18n::text("IP del Chromecast"))
+        .text("")
+        .placeholder_text("IP del Chromecast")
         .build();
     host.set_visible(false);
     setup.append(&host);

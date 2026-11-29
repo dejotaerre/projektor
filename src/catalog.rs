@@ -23,6 +23,10 @@ fn configure_background(mode: &str) -> Result<(), String> {
     let mut child = Command::new("/usr/bin/python3")
         .arg("-c")
         .arg(include_str!("../resources/background.py"))
+        .env(
+            "PROJEKTOR_EXECUTABLE",
+            std::env::current_exe().map_err(|e| e.to_string())?,
+        )
         .arg(mode)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
@@ -163,10 +167,16 @@ pub fn page() -> adw::PreferencesPage {
     let add = gtk::Button::with_label(&crate::i18n::text("Añadir carpeta…"));
     let scan = gtk::Button::with_label(&crate::i18n::text("Escanear bibliotecas"));
     scan.add_css_class("suggested-action");
+    for button in [&add, &scan] {
+        button.set_margin_top(12);
+        button.set_size_request(-1, 42);
+    }
     actions.add(&add);
     actions.add(&scan);
     let status = gtk::Label::new(Some(&crate::i18n::text("Cargando carpetas…")));
     status.set_wrap(true);
+    status.set_margin_top(12);
+    status.set_margin_bottom(20);
     actions.add(&status);
     let background = adw::SwitchRow::builder()
         .title(crate::i18n::text("Escanear en segundo plano"))

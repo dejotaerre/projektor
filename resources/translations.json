@@ -19,10 +19,6 @@
     "en": "TV show",
     "pt_BR": "Série"
   },
-  "Colecciones": {
-    "en": "Collections",
-    "pt_BR": "Coleções"
-  },
   "Favoritos": {
     "en": "Favorites",
     "pt_BR": "Favoritos"
@@ -2259,6 +2255,10 @@
     "en": "Japanese {}",
     "pt_BR": "Japonês {}"
   },
+  "Por defecto {}": {
+    "en": "Default {}",
+    "pt_BR": "Padrão {}"
+  },
   "Sin idioma {}": {
     "en": "Unknown language {}",
     "pt_BR": "Idioma desconhecido {}"
@@ -2374,5 +2374,213 @@
   "Relación de aspecto siguiente / anterior": {
     "en": "Next / previous aspect ratio",
     "pt_BR": "Próxima proporção / proporção anterior"
+  },
+  "Temporadas": {
+    "en": "Seasons",
+    "pt_BR": "Temporadas"
+  },
+  "Temporada": {
+    "en": "Season",
+    "pt_BR": "Temporada"
+  },
+  "Especiales": {
+    "en": "Specials",
+    "pt_BR": "Especiais"
+  },
+  "Sin temporada": {
+    "en": "Unspecified season",
+    "pt_BR": "Sem temporada"
+  },
+  "episodios": {
+    "en": "episodes",
+    "pt_BR": "episódios"
+  },
+  "Cuenta conectada": {
+    "en": "Account connected",
+    "pt_BR": "Conta conectada"
+  },
+  "Acceso solo con clave API. Iniciá sesión para usar el cupo de tu cuenta.": {
+    "en": "API key only. Sign in to use your account quota.",
+    "pt_BR": "Acesso somente com chave API. Entre para usar a cota da sua conta."
+  },
+  "Acceso solo con clave API. Iniciá sesión para usar el cupo de tu cuenta. (HTTP {})": {
+    "en": "API key only. Sign in to use your account quota. (HTTP {})",
+    "pt_BR": "Acesso somente com chave API. Entre para usar a cota da sua conta. (HTTP {})"
+  },
+  "Descargas restantes": {
+    "en": "Downloads remaining",
+    "pt_BR": "Downloads restantes"
+  },
+  "Cupo diario": {
+    "en": "Daily quota",
+    "pt_BR": "Cota diária"
+  },
+  "Cuenta opcional de OpenSubtitles.com. La clave API se conserva. La contraseña no se guarda; al vencer la sesión deberás volver a iniciar sesión.": {
+    "en": "Optional OpenSubtitles.com account. Your API key is retained. Your password is not stored; sign in again when the session expires.",
+    "pt_BR": "Conta opcional do OpenSubtitles.com. A chave API é mantida. A senha não é salva; entre novamente quando a sessão expirar."
+  },
+  "Cuenta opcional de OpenSubtitles.com. La clave API se conserva. La contraseña no se guarda; al vencer la sesión deberás volver a iniciar sesión. (HTTP {})": {
+    "en": "Optional OpenSubtitles.com account. Your API key is retained. Your password is not stored; sign in again when the session expires. (HTTP {})",
+    "pt_BR": "Conta opcional do OpenSubtitles.com. A chave API é mantida. A senha não é salva; entre novamente quando a sessão expirar. (HTTP {})"
+  },
+  "Usuario de OpenSubtitles.com": {
+    "en": "OpenSubtitles.com username",
+    "pt_BR": "Usuário do OpenSubtitles.com"
+  },
+  "Contraseña": {
+    "en": "Password",
+    "pt_BR": "Senha"
+  },
+  "Iniciar sesión": {
+    "en": "Sign in",
+    "pt_BR": "Entrar"
+  },
+  "Cerrar sesión": {
+    "en": "Sign out",
+    "pt_BR": "Sair"
+  },
+  "Consultar cupo": {
+    "en": "Check quota",
+    "pt_BR": "Consultar cota"
+  },
+  "Servidor de OpenSubtitles no válido. Volvé a iniciar sesión.": {
+    "en": "Invalid OpenSubtitles server. Sign in again.",
+    "pt_BR": "Servidor do OpenSubtitles inválido. Entre novamente."
+  },
+  "Servidor de OpenSubtitles no válido. Volvé a iniciar sesión. (HTTP {})": {
+    "en": "Invalid OpenSubtitles server. Sign in again. (HTTP {})",
+    "pt_BR": "Servidor do OpenSubtitles inválido. Entre novamente. (HTTP {})"
+  },
+  "Ingresá usuario y contraseña de OpenSubtitles.com.": {
+    "en": "Enter your OpenSubtitles.com username and password.",
+    "pt_BR": "Informe seu usuário e senha do OpenSubtitles.com."
+  },
+  "Ingresá usuario y contraseña de OpenSubtitles.com. (HTTP {})": {
+    "en": "Enter your OpenSubtitles.com username and password. (HTTP {})",
+    "pt_BR": "Informe seu usuário e senha do OpenSubtitles.com. (HTTP {})"
+  },
+  "Respuesta de inicio de sesión no válida.": {
+    "en": "Invalid sign-in response.",
+    "pt_BR": "Resposta de login inválida."
+  },
+  "Respuesta de inicio de sesión no válida. (HTTP {})": {
+    "en": "Invalid sign-in response. (HTTP {})",
+    "pt_BR": "Resposta de login inválida. (HTTP {})"
+  },
+  "Se agotó el cupo de descargas de OpenSubtitles. Esperá a que se renueve o revisá tu cuenta.": {
+    "en": "Your OpenSubtitles download quota is exhausted. Wait for it to reset or check your account.",
+    "pt_BR": "Sua cota de downloads do OpenSubtitles acabou. Aguarde a renovação ou verifique sua conta."
+  },
+  "Se agotó el cupo de descargas de OpenSubtitles. Esperá a que se renueve o revisá tu cuenta. (HTTP {})": {
+    "en": "Your OpenSubtitles download quota is exhausted. Wait for it to reset or check your account. (HTTP {})",
+    "pt_BR": "Sua cota de downloads do OpenSubtitles acabou. Aguarde a renovação ou verifique sua conta. (HTTP {})"
+  },
+  "Usuario o contraseña incorrectos.": {
+    "en": "Incorrect username or password.",
+    "pt_BR": "Usuário ou senha incorretos."
+  },
+  "Usuario o contraseña incorrectos. (HTTP {})": {
+    "en": "Incorrect username or password. (HTTP {})",
+    "pt_BR": "Usuário ou senha incorretos. (HTTP {})"
+  },
+  "La sesión de OpenSubtitles venció. Volvé a iniciar sesión.": {
+    "en": "Your OpenSubtitles session expired. Sign in again.",
+    "pt_BR": "Sua sessão do OpenSubtitles expirou. Entre novamente."
+  },
+  "La sesión de OpenSubtitles venció. Volvé a iniciar sesión. (HTTP {})": {
+    "en": "Your OpenSubtitles session expired. Sign in again. (HTTP {})",
+    "pt_BR": "Sua sessão do OpenSubtitles expirou. Entre novamente. (HTTP {})"
+  },
+  "OpenSubtitles denegó el acceso. Revisá el estado de tu cuenta y los permisos de la clave API.": {
+    "en": "OpenSubtitles denied access. Check your account status and API key permissions.",
+    "pt_BR": "OpenSubtitles negou o acesso. Verifique sua conta e as permissões da chave API."
+  },
+  "OpenSubtitles denegó el acceso. Revisá el estado de tu cuenta y los permisos de la clave API. (HTTP {})": {
+    "en": "OpenSubtitles denied access. Check your account status and API key permissions. (HTTP {})",
+    "pt_BR": "OpenSubtitles negou o acesso. Verifique sua conta e as permissões da chave API. (HTTP {})"
+  },
+  "Demasiadas solicitudes a OpenSubtitles. Esperá antes de volver a intentar.": {
+    "en": "Too many OpenSubtitles requests. Wait before trying again.",
+    "pt_BR": "Muitas solicitações ao OpenSubtitles. Aguarde antes de tentar novamente."
+  },
+  "Demasiadas solicitudes a OpenSubtitles. Esperá antes de volver a intentar. (HTTP {})": {
+    "en": "Too many OpenSubtitles requests. Wait before trying again. (HTTP {})",
+    "pt_BR": "Muitas solicitações ao OpenSubtitles. Aguarde antes de tentar novamente. (HTTP {})"
+  },
+  "OpenSubtitles tiene un problema temporal. Intentá más tarde.": {
+    "en": "OpenSubtitles has a temporary problem. Try again later.",
+    "pt_BR": "OpenSubtitles está com um problema temporário. Tente novamente mais tarde."
+  },
+  "OpenSubtitles tiene un problema temporal. Intentá más tarde. (HTTP {})": {
+    "en": "OpenSubtitles has a temporary problem. Try again later. (HTTP {})",
+    "pt_BR": "OpenSubtitles está com um problema temporário. Tente novamente mais tarde. (HTTP {})"
+  },
+  "OpenSubtitles no pudo completar la solicitud.": {
+    "en": "OpenSubtitles could not complete the request.",
+    "pt_BR": "OpenSubtitles não conseguiu concluir a solicitação."
+  },
+  "OpenSubtitles no pudo completar la solicitud. (HTTP {})": {
+    "en": "OpenSubtitles could not complete the request. (HTTP {})",
+    "pt_BR": "OpenSubtitles não conseguiu concluir a solicitação. (HTTP {})"
+  },
+  "El servidor bloqueó el archivo de subtítulos (HTTP 403). La solicitud de descarga pudo consumir cupo; no se reintentó automáticamente.": {
+    "en": "The server blocked the subtitle file (HTTP 403). The download request may have used quota; it was not retried automatically.",
+    "pt_BR": "O servidor bloqueou o arquivo de legendas (HTTP 403). A solicitação pode ter consumido cota; não houve nova tentativa automática."
+  },
+  "No se pudo obtener el archivo de subtítulos. HTTP {}": {
+    "en": "Could not retrieve the subtitle file. HTTP {}",
+    "pt_BR": "Não foi possível obter o arquivo de legendas. HTTP {}"
+  },
+  "Se interrumpió la descarga del archivo de subtítulos. Revisá la conexión.": {
+    "en": "The subtitle file download was interrupted. Check your connection.",
+    "pt_BR": "O download do arquivo de legendas foi interrompido. Verifique a conexão."
+  },
+  "Título anterior": {
+    "en": "Previous title",
+    "pt_BR": "Título anterior"
+  },
+  "Título siguiente": {
+    "en": "Next title",
+    "pt_BR": "Próximo título"
+  },
+  "Reproducir una recomendada": {
+    "en": "Play a recommendation",
+    "pt_BR": "Reproduzir uma recomendação"
+  },
+  "Adelantar / retrasar subtítulos 0,1 s": {
+    "en": "Advance / delay subtitles by 0.1 s",
+    "pt_BR": "Adiantar / atrasar legendas em 0,1 s"
+  },
+  "Adelantar / retrasar subtítulos 1 s": {
+    "en": "Advance / delay subtitles by 1 s",
+    "pt_BR": "Adiantar / atrasar legendas em 1 s"
+  },
+  "Retardo de subtítulos: {} s": {
+    "en": "Subtitle delay: {} s",
+    "pt_BR": "Atraso das legendas: {} s"
+  },
+  "Capítulo o película siguiente / anterior": {
+    "en": "Next / previous episode or movie",
+    "pt_BR": "Próximo / anterior episódio ou filme"
+  },
+  "Se reproducirá en {seconds}…": {
+    "en": "Playing in {seconds}…",
+    "pt_BR": "Reproduzindo em {seconds}…"
+  },
+  "Episodio": {
+    "en": "Episode",
+    "pt_BR": "Episódio"
+  },
+  "Minimizar": {
+    "en": "Minimize",
+    "pt_BR": "Minimizar"
+  },
+  "Capturar fotograma sin bandas de la ventana": {
+    "en": "Capture frame without window letterboxing",
+    "pt_BR": "Capturar quadro sem as barras da janela"
+  },
+  "Captura:": {
+    "en": "Screenshot:",
+    "pt_BR": "Captura:"
   }
 }

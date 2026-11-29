@@ -116,6 +116,14 @@ impl Settings {
         result.remembered_tracks.clear();
         result
     }
+    pub fn position_for_aspect(&self, path: &str, aspect: f64) -> f64 {
+        let title = self.for_title(path);
+        if !self.titles.contains_key(path) && (2.30..=2.40).contains(&aspect) {
+            92.0
+        } else {
+            title.subtitle_position
+        }
+    }
     fn with_subtitle_elevation(&self, path: &str, elevation: f64) -> Result<Self, String> {
         if path.is_empty() || !elevation.is_finite() || !(0.0..=50.0).contains(&elevation) {
             return Err("Hay valores fuera de rango".into());
@@ -135,6 +143,16 @@ impl Settings {
         next.save()?;
         *self = next;
         Ok(())
+    }
+    pub fn adjust_subtitle_delay(&mut self, path: &str, delta: f64) -> Result<f64, String> {
+        let mut next = self.clone();
+        let mut title = self.for_title(path);
+        title.subtitle_delay = (title.subtitle_delay + delta).clamp(-10.0, 10.0);
+        let delay = title.subtitle_delay;
+        next.titles.insert(path.to_owned(), Box::new(title));
+        next.save()?;
+        *self = next;
+        Ok(delay)
     }
     pub fn aspect_value(&self) -> &'static str {
         ["no", "4:3", "16:9", "1.85:1", "2.35:1"][self.aspect_ratio.min(4) as usize]
@@ -325,6 +343,20 @@ fn combo(
     group.add(&row);
     row
 }
+fn expand_preferences_content(widget: &gtk::Widget) {
+    // PreferencesPage limita su contenido con un Clamp interno; se conserva su adaptación a pantallas pequeñas.
+    if let Some(clamp) = widget.downcast_ref::<adw::Clamp>() {
+        clamp.set_maximum_size(960);
+        clamp.set_tightening_threshold(960);
+        return;
+    }
+    let mut child = widget.first_child();
+    while let Some(current) = child {
+        expand_preferences_content(&current);
+        child = current.next_sibling();
+    }
+}
+
 fn group(page: &adw::PreferencesPage, title: &str, description: &str) -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::builder()
         .title(crate::i18n::text(title))
@@ -368,8 +400,8 @@ fn present_scope(
     };
     let dialog = adw::PreferencesDialog::builder()
         .title(crate::i18n::text("Configuración"))
-        .content_width(680)
-        .content_height(720)
+        .content_width(1040)
+        .content_height(900)
         .build();
     let general = adw::PreferencesPage::builder()
         .title(crate::i18n::text("General"))
@@ -390,7 +422,18 @@ fn present_scope(
         .build();
     dialog.add(&subtitle_page);
     dialog.add(&advanced);
-    dialog.add(&crate::profiles::page(player));
+    let profiles_page = crate::profiles::page(player);
+    dialog.add(&profiles_page);
+    for page in [
+        &general,
+        &home_page,
+        &libraries,
+        &subtitle_page,
+        &advanced,
+        &profiles_page,
+    ] {
+        expand_preferences_content(page.upcast_ref());
+    }
     let scope = group(
         &general,
         if local {
@@ -1297,5 +1340,19 @@ mod aspect_tests {
             )]))
             .unwrap();
         }
+    }
+}
+
+#[cfg(test)]
+mod widescreen_position_tests {
+    use super::*;
+    #[test]
+    fn widescreen_default_respects_title_preferences() {
+        let settings = Settings::default();
+        assert_eq!(settings.position_for_aspect("movie", 2.35), 92.0);
+        assert_eq!(settings.position_for_aspect("movie", 2.39), 92.0);
+        assert_eq!(settings.position_for_aspect("movie", 16.0 / 9.0), 100.0);
+        let settings = settings.with_subtitle_elevation("movie", 3.0).unwrap();
+        assert_eq!(settings.position_for_aspect("movie", 2.35), 97.0);
     }
 }

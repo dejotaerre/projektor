@@ -45,7 +45,7 @@ def configure(mode, source):
     write_atomic(script, source)
     environment = ''.join('Environment=' + json.dumps(k+'='+v.replace('%', '%%'))+'\n'
                           for k, v in os.environ.items()
-                          if k in ('XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME', 'LANG', 'LC_ALL', 'LC_MESSAGES'))
+                          if k in ('XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME', 'PROJEKTOR_EXECUTABLE', 'LANG', 'LC_ALL', 'LC_MESSAGES'))
     service = ('[Unit]\nDescription=Projektor background library scanner\n'
                '[Service]\nType=oneshot\nExecStart=/usr/bin/python3 %h/.local/lib/projektor/library-scanner.py auto-tick\n'
                'TimeoutStartSec=15min\nNice=10\nUMask=0077\n' + environment)

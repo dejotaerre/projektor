@@ -231,7 +231,134 @@ def summary(result, kind):
         'url': 'https://www.themoviedb.org/'+kind+'/'+str(result['id'])
     }
 
+def saga_movies(db):
+    movies = {}
+    for row in db.execute("SELECT m.path,m.data,o.data AS override FROM media m LEFT JOIN metadata_overrides o ON o.path=m.path JOIN folders f ON f.id=m.folder_id WHERE m.kind='Movie' AND f.category!='musicvideos'"):
+        item = json.loads(row['data'])
+        if row['override']: item.update(json.loads(row['override']))
+        identifier = str((item.get('ProviderIds') or {}).get('Tmdb') or '')
+        if identifier.isdigit(): movies[row['path']] = identifier
+    return movies
+
+
+def sync_movie_saga(db, movie_id, result=None):
+    movie_id = str(movie_id)
+    now = int(time.time())
+    cached = db.execute('SELECT data FROM saga_checks WHERE movie_id=?', (movie_id,)).fetchone()
+    if result is not None:
+        collection = result.get('belongs_to_collection')
+    elif cached and cached['data'] is not None:
+        collection = json.loads(cached['data'])
+    else:
+        result = api('movie/'+movie_id)
+        if str(result.get('id')) != movie_id or 'belongs_to_collection' not in result:
+            raise ValueError('TMDB devolvió una película incompleta')
+        collection = result['belongs_to_collection']
+    movies = saga_movies(db)
+    own_paths = {p for p, identifier in movies.items() if identifier == movie_id}
+    collection_id = str((collection or {}).get('id') or '')
+    if collection is not None and not collection_id.isdigit():
+        raise ValueError('TMDB devolvió una saga inválida')
+    saved = [(r['id'], json.loads(r['data'])) for r in db.execute('SELECT id,data FROM collections')]
+    found = next(((key, item) for key, item in saved if str((item.get('ProviderIds') or {}).get('Tmdb')) == collection_id), None) if collection else None
+    info = None
+    if collection:
+        if found and found[1].get('TmdbParts') and found[1].get('MetadataLanguage') == metadata_language():
+            info = found[1]
+        else:
+            details = api('collection/'+collection_id)
+            if str(details.get('id')) != collection_id or not isinstance(details.get('parts'), list):
+                raise ValueError('TMDB devolvió una saga incompleta')
+            english = details if metadata_language() == 'en-US' else api('collection/'+collection_id, language='en-US')
+            parts = sorted(details['parts'], key=lambda p: (p.get('release_date') or '9999', p['id']))
+            if not parts or int(movie_id) not in [p['id'] for p in parts]:
+                raise ValueError('La película no figura entre las entregas de la saga')
+            info = {'Name': details.get('name') or english.get('name') or collection.get('name'),
+                    'EnglishTitle': english.get('name') or details.get('name'),
+                    'Overview': details.get('overview') or english.get('overview') or '',
+                    'Type': 'BoxSet', 'ProviderIds': {'Tmdb': collection_id},
+                    'MetadataLanguage': metadata_language(), 'MetadataProvider': 'TMDB',
+                    'MetadataUrl': 'https://www.themoviedb.org/collection/'+collection_id,
+                    'TmdbParts': [{'id': p['id'], 'release_date': p.get('release_date', '')} for p in parts]}
+            part_ids = {str(p['id']) for p in parts}
+            # Identifica sagas importadas por sus integrantes, sin unir listas temáticas.
+            if not found:
+                candidates = []
+                for key, item in saved:
+                    if item.get('MediaCategory') == 'MusicVideo' or (item.get('ProviderIds') or {}).get('Tmdb'): continue
+                    members = {r[0] for r in db.execute('SELECT path FROM collection_members WHERE collection_id=?', (key,))}
+                    known = {movies[p] for p in members if p in movies}
+                    names = {normalized_title(v or '') for v in (info['Name'], info['EnglishTitle'])}
+                    if members and ((known & part_ids and normalized_title(item.get('Name','')) in names) or (members <= movies.keys() and known <= part_ids and len(known) >= 2)):
+                        candidates.append((len(known), key, item))
+                if candidates:
+                    _, key, item = max(candidates, key=lambda entry: (entry[0], entry[1]))
+                    found = key, item
+            old = found[1] if found else {}
+            for field, remote, size in [('LocalPoster', details.get('poster_path') or english.get('poster_path'), 'w500'), ('LocalBackdrop', details.get('backdrop_path') or english.get('backdrop_path'), 'w1280')]:
+                if old.get(field) and Path(old[field]).is_file(): info[field] = old[field]
+                elif remote: info[field] = download_art(remote, size)
+            if found: info = {**old, **info}
+    key = found[0] if found else 'tmdb-collection-'+collection_id
+    with db:
+        # Solo retira vínculos creados automáticamente si se corrigió la identificación.
+        for path in own_paths:
+            old = db.execute('SELECT collection_id FROM saga_links WHERE path=?', (path,)).fetchone()
+            if old and (not collection or old[0] != key):
+                db.execute('DELETE FROM collection_members WHERE collection_id=? AND path=?', (old[0], path))
+                db.execute('DELETE FROM saga_links WHERE path=?', (path,))
+        if collection:
+            info['Id'] = key
+            db.execute('INSERT INTO collections VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,data=excluded.data', (key, info['Name'], json.dumps(info, ensure_ascii=False)))
+            positions = {str(p['id']): index for index, p in enumerate(info['TmdbParts'])}
+            for path, identifier in movies.items():
+                if identifier not in positions: continue
+                exists = db.execute('SELECT 1 FROM collection_members WHERE collection_id=? AND path=?', (key,path)).fetchone()
+                db.execute('INSERT INTO collection_members VALUES(?,?,?) ON CONFLICT(collection_id,path) DO UPDATE SET position=excluded.position', (key,path,positions[identifier]))
+                if not exists:
+                    db.execute('INSERT INTO saga_links VALUES(?,?) ON CONFLICT(path) DO UPDATE SET collection_id=excluded.collection_id', (path,key))
+            extras = [r[0] for r in db.execute('SELECT path FROM collection_members WHERE collection_id=? ORDER BY position,path', (key,)) if movies.get(r[0]) not in positions]
+            for offset, path in enumerate(extras, len(positions)):
+                db.execute('UPDATE collection_members SET position=? WHERE collection_id=? AND path=?', (offset,key,path))
+            # La respuesta de la colección también confirma la pertenencia de sus entregas.
+            for part in info['TmdbParts']:
+                db.execute('INSERT INTO saga_checks VALUES(?,?,?,0) ON CONFLICT(movie_id) DO UPDATE SET data=excluded.data,updated=excluded.updated,retry=0', (str(part['id']),json.dumps(collection),now))
+        db.execute('INSERT INTO saga_checks VALUES(?,?,?,0) ON CONFLICT(movie_id) DO UPDATE SET data=excluded.data,updated=excluded.updated,retry=0', (movie_id,json.dumps(collection),now))
+    return key if collection else None
+
+
+def complete_sagas(db, limit=2):
+    if not provider_config().get('token'): return {'checked':0,'errors':0}
+    movies = saga_movies(db)
+    checks = {r['movie_id']: r for r in db.execute('SELECT * FROM saga_checks')}
+    memberships = {}
+    for row in db.execute('SELECT cm.path,c.data FROM collection_members cm JOIN collections c ON c.id=cm.collection_id'):
+        memberships.setdefault(row['path'], set()).add(str((json.loads(row['data']).get('ProviderIds') or {}).get('Tmdb')))
+    pending = set()
+    for path, identifier in movies.items():
+        check = checks.get(identifier)
+        if check and check['retry'] > int(time.time()): continue
+        if not check or check['data'] is None:
+            pending.add(identifier)
+        else:
+            collection = json.loads(check['data'])
+            if collection and str(collection['id']) not in memberships.get(path, set()): pending.add(identifier)
+    pending = sorted(pending, key=int)[:limit]
+    if not pending: return {'checked':0,'errors':0}
+    audit = audit_backup(db)
+    errors = 0
+    for identifier in pending:
+        try: sync_movie_saga(db, identifier)
+        except (ValueError, OSError):
+            errors += 1
+            with db:
+                db.execute('INSERT INTO saga_checks VALUES(?,NULL,0,?) ON CONFLICT(movie_id) DO UPDATE SET retry=excluded.retry', (identifier,int(time.time())+3600))
+    audit_finish(audit, f'Sagas automáticas: {len(pending)} películas revisadas; {errors} pendientes de reintento.')
+    return {'checked':len(pending),'errors':errors}
+
+
 def metadata_command(db, mode, args):
+    if mode == 'metadata-complete-sagas': return complete_sagas(db, int(args[0]) if args else 2)
     if mode.startswith('metadata-ratings-'): return ratings_command(db, mode)
     if mode == 'metadata-person': return person_details(db,*args)
     if mode == 'metadata-config':
@@ -304,6 +431,9 @@ def metadata_command(db, mode, args):
             media_row(db,args[0])
             db.execute('INSERT INTO metadata_overrides(path,provider,provider_id,data,updated) VALUES(?,?,?,?,?) ON CONFLICT(path) DO UPDATE SET provider=excluded.provider,provider_id=excluded.provider_id,data=excluded.data,updated=excluded.updated',
                        (row['path'],'TMDB',str(identifier),json.dumps(patch,ensure_ascii=False),int(time.time())))
+        if kind == 'movie':
+            try: sync_movie_saga(db, identifier, result)
+            except (ValueError, OSError): pass  # El escáner reintenta la saga sin perder los metadatos.
         audit_finish(audit, ('Identificación automática: ' if len(args)>2 and args[2]=='automatic' else 'Identificación manual: ')+row['name']+' → '+info['name']+' ('+info['year']+'), TMDB '+str(identifier)+'.')
         try: refresh_ratings(db, row['path'], patch)
         except ValueError: pass

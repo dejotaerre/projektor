@@ -1,8 +1,7 @@
 use crate::{library::Item, mpv};
-use adw::prelude::*;
 use gtk::glib;
 use serde::{Deserialize, Serialize};
-use std::{collections::HashMap, path::PathBuf, rc::Rc};
+use std::{collections::HashMap, path::PathBuf};
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 struct Position {
@@ -274,53 +273,6 @@ impl Progress {
         self.flush();
     }
 }
-pub fn ask(window: &adw::ApplicationWindow, name: &str, seconds: f64, start: Rc<dyn Fn(f64)>) {
-    let dialog = adw::AlertDialog::builder()
-        .heading(crate::i18n::text("¿Continuar la reproducción?"))
-        .body(crate::i18n::text(
-            &(format!(
-                "{}\nLa dejaste en {}.",
-                if name.is_empty() { "Este video" } else { name },
-                crate::clock(seconds)
-            )),
-        ))
-        .close_response("cancel")
-        .default_response("continue")
-        .build();
-    dialog.add_response("cancel", &crate::i18n::text("Cancelar"));
-    dialog.add_response("restart", &crate::i18n::text("Empezar de nuevo"));
-    dialog.add_response(
-        "continue",
-        &crate::i18n::text(&format!("Continuar desde {}", crate::clock(seconds))),
-    );
-    dialog.set_response_appearance("continue", adw::ResponseAppearance::Suggested);
-    dialog.connect_response(None, move |_, response| match response {
-        "continue" => start(seconds),
-        "restart" => start(0.0),
-        _ => (),
-    });
-    dialog.present(Some(window));
-    if let Ok(mode) = std::env::var("PROJEKTOR_PROGRESS_TEST") {
-        glib::timeout_add_local_once(
-            std::time::Duration::from_millis(if mode == "preview" { 9000 } else { 300 }),
-            glib::clone!(
-                #[weak]
-                dialog,
-                move || {
-                    dialog.emit_by_name::<()>(
-                        "response",
-                        &[&match mode.as_str() {
-                            "restart" => "restart",
-                            "cancel" => "cancel",
-                            _ => "continue",
-                        }],
-                    );
-                    dialog.close();
-                }
-            ),
-        );
-    }
-}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -331,7 +283,7 @@ mod tests {
             id: "episode".into(),
             kind: "Episode".into(),
             name: "Capítulo".into(),
-            path: "/media/library/episode.mkv".into(),
+            path: "/mnt/toshiba/episode.mkv".into(),
             ..Default::default()
         };
         p.register_item(&item);
@@ -344,14 +296,14 @@ mod tests {
         let persisted: HashMap<String, Position> =
             serde_json::from_slice(&serde_json::to_vec(&p.positions).unwrap()).unwrap();
         assert_eq!(
-            persisted["/media/library/episode.mkv"]
+            persisted["/media/Nas/episode.mkv"]
                 .item
                 .as_ref()
                 .unwrap()
                 .id,
             "episode"
         );
-        assert!(persisted["/media/library/episode.mkv"].updated > 0);
+        assert!(persisted["/media/Nas/episode.mkv"].updated > 0);
     }
     #[test]
     fn local_progress_wins_and_completed_does_not_resume_remote() {

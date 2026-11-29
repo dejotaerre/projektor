@@ -36,13 +36,19 @@ pub fn settings_group() -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::builder().title(crate::i18n::text("Metadatos en Internet" ))
         .description(crate::i18n::text("TMDB · Películas y series en el idioma seleccionado, con inglés como alternativa. La clave se guarda al pulsar Guardar clave. Los títulos nuevos se identifican automáticamente si la coincidencia es clara; podés corregirla desde ⋮." ))
         .build();
+    group.set_margin_top(12);
+    group.set_margin_bottom(28);
     let token = adw::PasswordEntryRow::builder()
         .title(crate::i18n::text("Clave API o token de lectura de TMDB"))
         .build();
     group.add(&token);
-    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    buttons.set_margin_top(12);
+    buttons.set_margin_bottom(12);
     let save = gtk::Button::with_label(&crate::i18n::text("Guardar clave"));
     let test = gtk::Button::with_label(&crate::i18n::text("Probar conexión"));
+    save.set_size_request(-1, 42);
+    test.set_size_request(-1, 42);
     buttons.append(&save);
     buttons.append(&test);
     group.add(&buttons);
@@ -52,6 +58,9 @@ pub fn settings_group() -> adw::PreferencesGroup {
     ));
     let status = gtk::Label::new(Some(&crate::i18n::text("Comprobando configuración…")));
     status.set_wrap(true);
+    status.set_xalign(0.0);
+    status.set_margin_top(10);
+    status.set_margin_bottom(16);
     group.add(&status);
     background(
         vec!["metadata-config".into()],
@@ -140,6 +149,9 @@ pub fn settings_group() -> adw::PreferencesGroup {
         "Metadatos: The Movie Database (TMDB).\nThis product uses the TMDB API but is not endorsed or certified by TMDB.",
     )));
     credits.set_wrap(true);
+    credits.set_xalign(0.0);
+    credits.set_margin_top(8);
+    credits.set_margin_bottom(12);
     credits.add_css_class("dim-label");
     group.add(&credits);
     if let Ok(pixbuf) = gtk::gdk_pixbuf::Pixbuf::from_file_at_scale(
@@ -160,13 +172,19 @@ pub fn subtitle_settings_group() -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::builder().title(crate::i18n::text("Subtítulos automáticos" ))
         .description(crate::i18n::text("OpenSubtitles · Solo español y coincidencia exacta con el archivo. Se conservan los subtítulos existentes. Las descargas dependen de disponibilidad y cupo." ))
         .build();
+    group.set_margin_top(12);
+    group.set_margin_bottom(28);
     let token = adw::PasswordEntryRow::builder()
         .title(crate::i18n::text("Clave API de OpenSubtitles"))
         .build();
     group.add(&token);
-    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    buttons.set_margin_top(12);
+    buttons.set_margin_bottom(12);
     let save = gtk::Button::with_label(&crate::i18n::text("Guardar clave"));
     let test = gtk::Button::with_label(&crate::i18n::text("Probar conexión"));
+    save.set_size_request(-1, 42);
+    test.set_size_request(-1, 42);
     buttons.append(&save);
     buttons.append(&test);
     group.add(&buttons);
@@ -176,6 +194,9 @@ pub fn subtitle_settings_group() -> adw::PreferencesGroup {
     ));
     let status = gtk::Label::new(Some(&crate::i18n::text("Comprobando configuración…")));
     status.set_wrap(true);
+    status.set_xalign(0.0);
+    status.set_margin_top(10);
+    status.set_margin_bottom(16);
     group.add(&status);
     background(
         vec!["subtitles-config".into()],
@@ -260,7 +281,103 @@ pub fn subtitle_settings_group() -> adw::PreferencesGroup {
             );
         }
     ));
+    subtitle_account_controls(&group);
     group
+}
+
+fn subtitle_account_text(value: &Value) -> String {
+    let mut text = if value["authenticated"] == true {
+        format!(
+            "{}: {}",
+            crate::i18n::text("Cuenta conectada"),
+            value["username"].as_str().unwrap_or("")
+        )
+    } else {
+        crate::i18n::text(
+            "Acceso solo con clave API. Iniciá sesión para usar el cupo de tu cuenta.",
+        )
+    };
+    if let Some(remaining) = value["remaining_downloads"].as_u64() {
+        text.push_str(&format!(
+            "\n{}: {}",
+            crate::i18n::text("Descargas restantes"),
+            remaining
+        ));
+    }
+    if let Some(allowed) = value["allowed_downloads"].as_u64() {
+        text.push_str(&format!(
+            " · {}: {}",
+            crate::i18n::text("Cupo diario"),
+            allowed
+        ));
+    }
+    if let Some(error) = value["quota_error"].as_str() {
+        text.push_str(&format!("\n{}", crate::i18n::text(error)));
+    }
+    text
+}
+
+fn subtitle_account_controls(group: &adw::PreferencesGroup) {
+    let explanation = wrap(
+        "Cuenta opcional de OpenSubtitles.com. La clave API se conserva. La contraseña no se guarda; al vencer la sesión deberás volver a iniciar sesión.",
+    );
+    explanation.set_margin_top(24);
+    explanation.set_margin_bottom(16);
+    group.add(&explanation);
+    let username = adw::EntryRow::builder()
+        .title(crate::i18n::text("Usuario de OpenSubtitles.com"))
+        .build();
+    let password = adw::PasswordEntryRow::builder()
+        .title(crate::i18n::text("Contraseña"))
+        .build();
+    group.add(&username);
+    group.add(&password);
+    let actions = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    actions.set_margin_top(16);
+    actions.set_margin_bottom(16);
+    let status = wrap("Comprobando configuración…");
+    for (label, command) in [
+        ("Iniciar sesión", "subtitles-login"),
+        ("Cerrar sesión", "subtitles-logout"),
+        ("Consultar cupo", "subtitles-quota"),
+    ] {
+        let button = gtk::Button::with_label(&crate::i18n::text(label));
+        button.set_size_request(-1, 42);
+        actions.append(&button);
+        button.connect_clicked(glib::clone!(#[weak] username, #[weak] password, #[weak] actions, #[weak] status, move |_| {
+            let input = if command == "subtitles-login" {
+                Some(serde_json::json!({"username":username.text().as_str(),"password":password.text().as_str()}).to_string())
+            } else { None };
+            password.set_text("");
+            actions.set_sensitive(false);
+            status.set_text(&crate::i18n::text("Conectando con OpenSubtitles…"));
+            background(vec![command.into()], input, glib::clone!(#[weak] actions, #[weak] status, move |result| {
+                actions.set_sensitive(true);
+                match result {
+                    Ok(value) => status.set_text(&subtitle_account_text(&value)),
+                    Err(error) => status.set_text(&crate::i18n::text(&error)),
+                }
+            }));
+        }));
+    }
+    group.add(&actions);
+    group.add(&status);
+    background(
+        vec!["subtitles-config".into()],
+        None,
+        glib::clone!(
+            #[weak]
+            username,
+            #[weak]
+            status,
+            move |result| {
+                if let Ok(value) = result {
+                    username.set_text(value["username"].as_str().unwrap_or(""));
+                    status.set_text(&subtitle_account_text(&value));
+                }
+            }
+        ),
+    );
 }
 
 fn wrap(text: &str) -> gtk::Label {
@@ -497,13 +614,19 @@ pub fn ratings_settings_group() -> adw::PreferencesGroup {
     let group = adw::PreferencesGroup::builder().title(crate::i18n::text("Calificaciones adicionales · OMDb (opcional)" ))
         .description(crate::i18n::text("IMDb y Rotten Tomatoes cuando estén disponibles. Clave independiente y opcional. Los datos se guardan durante 30 días. OMDb: contenido CC BY-NC 4.0." ))
         .build();
+    group.set_margin_top(12);
+    group.set_margin_bottom(28);
     let token = adw::PasswordEntryRow::builder()
         .title(crate::i18n::text("Clave API de OMDb"))
         .build();
     group.add(&token);
-    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    buttons.set_margin_top(12);
+    buttons.set_margin_bottom(12);
     let save = gtk::Button::with_label(&crate::i18n::text("Guardar clave"));
     let test = gtk::Button::with_label(&crate::i18n::text("Probar conexión"));
+    save.set_size_request(-1, 42);
+    test.set_size_request(-1, 42);
     buttons.append(&save);
     buttons.append(&test);
     group.add(&buttons);
@@ -513,6 +636,9 @@ pub fn ratings_settings_group() -> adw::PreferencesGroup {
     ));
     let status = gtk::Label::new(Some(&crate::i18n::text("Comprobando configuración…")));
     status.set_wrap(true);
+    status.set_xalign(0.0);
+    status.set_margin_top(10);
+    status.set_margin_bottom(16);
     group.add(&status);
     background(
         vec!["metadata-ratings-config".into()],

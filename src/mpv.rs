@@ -173,7 +173,7 @@ pub fn track_language(language: &str, title: &str) -> String {
         }
     }
     if language.is_empty() || language == "und" || language == "sin idioma" {
-        "Sin idioma".into()
+        "Por defecto".into()
     } else {
         language
     }
@@ -351,6 +351,13 @@ impl Player {
                 unsafe {
                     let event = &*mpv_wait_event(thread_core.0, 0.025);
                     if event.event_id == mpv_event_id_MPV_EVENT_FILE_LOADED {
+                        let path = get(&thread_core, "path");
+                        let aspect = get(&thread_core, "video-params/aspect")
+                            .parse::<f64>()
+                            .unwrap_or(0.0);
+                        let position =
+                            crate::settings::Settings::load().position_for_aspect(&path, aspect);
+                        let _ = profile_set(&thread_core, "sub-pos", &position.to_string());
                         load_generation += 1;
                         loaded = true;
                     }
@@ -420,6 +427,22 @@ impl Player {
         let _ = self
             .sender
             .send(args.iter().map(|s| s.to_string()).collect());
+    }
+    pub fn subtitle_position(&self) -> f64 {
+        get(&self.core, "sub-pos").parse().unwrap_or(100.0)
+    }
+    pub fn capture_frame(&self) -> Result<std::path::PathBuf, String> {
+        let directory = gtk::glib::user_special_dir(gtk::glib::UserDirectory::Pictures)
+            .unwrap_or_else(|| gtk::glib::home_dir().join("Pictures"))
+            .join("Projektor");
+        std::fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|e| e.to_string())?
+            .as_nanos();
+        let path = directory.join(format!("projektor-{stamp}.png"));
+        self.command(&["screenshot-to-file", &path.to_string_lossy(), "video"]);
+        Ok(path)
     }
     pub fn profile_target(&self) -> String {
         self.profile_target.borrow().clone()
@@ -727,8 +750,10 @@ mod track_language_tests {
             ("eng", "Surround · AAC · 5.1", "Inglés"),
             ("", "spa.srt", "Español"),
             ("und", "English", "Inglés"),
-            ("Sin idioma", "Sin idioma · aac", "Sin idioma"),
-            ("", "Surround", "Sin idioma"),
+            ("Sin idioma", "Sin idioma · aac", "Por defecto"),
+            ("", "Surround", "Por defecto"),
+            ("und", "AAC", "Por defecto"),
+            ("Sin idioma", "Sin idioma · mov_text", "Por defecto"),
             ("spa", "Español · Por defecto · Externo", "Español"),
         ] {
             assert_eq!(super::track_language(language, title), expected);
@@ -746,6 +771,9 @@ mod numbered_language_tests {
             labels,
             ["Inglés 1", "Español 1", "Inglés 2", "Francés", "Español 2"]
         );
+        let mut defaults = ["Por defecto", "Español", "Por defecto"].map(str::to_string);
+        super::number_duplicate_languages(&mut defaults);
+        assert_eq!(defaults, ["Por defecto 1", "Español", "Por defecto 2"]);
         let mut single = ["Inglés".to_string()];
         super::number_duplicate_languages(&mut single);
         assert_eq!(single, ["Inglés"]);

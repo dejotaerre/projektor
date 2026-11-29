@@ -75,6 +75,7 @@ pub struct Item {
     pub metadata_id: String,
     pub local_poster: String,
     pub local_backdrop: String,
+    pub season_posters: HashMap<String, String>,
     pub unavailable: bool,
     pub parent_index_number: Option<u32>,
     pub id: String,
@@ -109,7 +110,7 @@ impl Item {
         .iter()
         .any(|title| title.to_lowercase().contains(&query))
     }
-    fn title(&self) -> String {
+    pub(crate) fn title(&self) -> String {
         if self.kind == "Episode" {
             if let (Some(season), Some(episode)) = (self.parent_index_number, self.index_number)
                 && episode > 0
@@ -131,9 +132,23 @@ impl Item {
         self.kind == "Movie" || self.kind == "Episode" || self.kind == "Audio"
     }
     pub(crate) fn local_path(&self) -> Option<String> {
-        std::path::Path::new(&self.path)
-            .is_absolute()
-            .then(|| self.path.clone())
+        if self.path.starts_with('/')
+            && !self.path.starts_with("/mnt/toshiba")
+            && !self.path.starts_with("/media/nas")
+        {
+            return Some(self.path.clone());
+        }
+        for (remote, local) in [
+            ("/mnt/toshiba2/", "/media/Nas2/"),
+            ("/media/nas2/", "/media/Nas2/"),
+            ("/mnt/toshiba/", "/media/Nas/"),
+            ("/media/nas/", "/media/Nas/"),
+        ] {
+            if let Some(tail) = self.path.strip_prefix(remote) {
+                return Some(format!("{local}{tail}"));
+            }
+        }
+        None
     }
     fn subtitle(&self) -> String {
         let mut bits = vec![];
@@ -212,7 +227,7 @@ struct PreparedImage {
 impl PreparedImage {
     fn load(path: &std::path::Path, thumbnail: bool) -> Option<Self> {
         let (width, height) = if thumbnail { (360, 540) } else { (1920, 1080) };
-        let image = gtk::gdk_pixbuf::Pixbuf::from_file_at_scale(path, width, height, true).ok()?;
+        let image = load_artwork(path, width, height, thumbnail)?;
         // La extensión suave se prepara una vez, fuera del hilo de la interfaz.
         let background = if thumbnail {
             None
@@ -227,7 +242,87 @@ impl PreparedImage {
         })
     }
 }
+// Guarda el RGB reducido para no volver a abrir ni decodificar la imagen del NAS.
+fn load_artwork(
+    path: &std::path::Path,
+    width: i32,
+    height: i32,
+    thumbnail: bool,
+) -> Option<gtk::gdk_pixbuf::Pixbuf> {
+    use std::hash::{Hash, Hasher};
+    let mut hash = std::collections::hash_map::DefaultHasher::new();
+    path.hash(&mut hash);
+    if let Ok(meta) = std::fs::metadata(path) {
+        meta.len().hash(&mut hash);
+        meta.modified().ok().hash(&mut hash);
+    }
+    let cached = glib::user_cache_dir()
+        .join("projektor/thumbnails-v1")
+        .join(format!("{:016x}.rgb", hash.finish()));
+    if thumbnail
+        && let Ok(bytes) = std::fs::read(&cached)
+        && bytes.len() >= 16
+    {
+        let values: Vec<i32> = bytes[..16]
+            .chunks_exact(4)
+            .map(|b| i32::from_le_bytes(b.try_into().unwrap()))
+            .collect();
+        let (w, h, stride, channels) = (values[0], values[1], values[2], values[3]);
+        if w > 0
+            && w <= 360
+            && h > 0
+            && h <= 540
+            && (channels == 3 || channels == 4)
+            && stride >= w * channels
+            && stride <= 360 * 4 + 4
+            && bytes.len() == 16 + (h as usize - 1) * stride as usize + (w * channels) as usize
+        {
+            return Some(gtk::gdk_pixbuf::Pixbuf::from_bytes(
+                &glib::Bytes::from_owned(bytes[16..].to_vec()),
+                gtk::gdk_pixbuf::Colorspace::Rgb,
+                channels == 4,
+                8,
+                w,
+                h,
+                stride,
+            ));
+        }
+    }
+    let bytes = std::fs::read(path).ok()?;
+    let decoded = if bytes.starts_with(&[0xff, 0xd8]) {
+        crate::image_decode::jpeg(&bytes)
+            .or_else(|| gtk::gdk_pixbuf::Pixbuf::from_read(std::io::Cursor::new(bytes)).ok())
+    } else {
+        gtk::gdk_pixbuf::Pixbuf::from_read(std::io::Cursor::new(bytes)).ok()
+    }?;
+    let ratio = (width as f64 / decoded.width() as f64)
+        .min(height as f64 / decoded.height() as f64)
+        .min(1.0);
+    let image = decoded.scale_simple(
+        (decoded.width() as f64 * ratio).max(1.0) as i32,
+        (decoded.height() as f64 * ratio).max(1.0) as i32,
+        gtk::gdk_pixbuf::InterpType::Bilinear,
+    )?;
+    if thumbnail {
+        let mut bytes = Vec::new();
+        for value in [
+            image.width(),
+            image.height(),
+            image.rowstride(),
+            image.n_channels(),
+        ] {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+        bytes.extend_from_slice(image.read_pixel_bytes().as_ref());
+        if std::fs::create_dir_all(cached.parent().unwrap()).is_ok() {
+            // Los lectores descartan entradas incompletas y regeneran la miniatura.
+            let _ = std::fs::write(cached, bytes);
+        }
+    }
+    Some(image)
+}
 struct ImageJob {
+    fallback: Option<PathBuf>,
     thumbnail: bool,
     key: u64,
     path: PathBuf,
@@ -269,12 +364,28 @@ impl Images {
                         .unwrap()
                         .get(&(job.path.clone(), job.thumbnail))
                         .cloned();
-                    let prepared = cached.or_else(|| PreparedImage::load(&job.path, job.thumbnail));
+                    let prepared = cached
+                        .or_else(|| PreparedImage::load(&job.path, job.thumbnail))
+                        .or_else(|| {
+                            job.fallback
+                                .as_deref()
+                                .and_then(|path| PreparedImage::load(path, job.thumbnail))
+                        });
                     if let Some(image) = &prepared {
                         let mut cache = cache.lock().unwrap();
                         // Limita la memoria de imágenes decodificadas en bibliotecas grandes.
-                        if cache.len() >= 64 {
-                            cache.clear();
+                        let limit = if job.thumbnail { 512 } else { 12 };
+                        if cache
+                            .keys()
+                            .filter(|(_, thumbnail)| *thumbnail == job.thumbnail)
+                            .count()
+                            >= limit
+                            && let Some(key) = cache
+                                .keys()
+                                .find(|(_, thumbnail)| *thumbnail == job.thumbnail)
+                                .cloned()
+                        {
+                            cache.remove(&key);
                         }
                         cache.insert((job.path, job.thumbnail), image.clone());
                     }
@@ -301,8 +412,12 @@ impl Images {
                     .borrow_mut()
                     .remove(&key)
                     .and_then(|w| w.upgrade())
-                    && let Some(prepared) = prepared
                 {
+                    picture.remove_css_class("art-loading");
+                    let Some(prepared) = prepared else {
+                        picture.notify("paintable");
+                        continue;
+                    };
                     let texture = prepared.image.texture();
                     if picture.has_css_class("resume-art") && texture.width() < texture.height() {
                         picture.set_content_fit(gtk::ContentFit::Contain);
@@ -366,6 +481,19 @@ impl Images {
             fallback
         };
         if let Some(path) = path {
+            picture.add_css_class("art-loading");
+            let poster_fallback = if backdrop {
+                if !item.local_poster.is_empty() {
+                    Some(PathBuf::from(&item.local_poster))
+                } else {
+                    item.image_tags.get("Primary").map(|tag| {
+                        self.directory
+                            .join(format!("{}_Primary_{}.jpg", item.id, tag))
+                    })
+                }
+            } else {
+                None
+            };
             let key = self.next.get();
             self.next.set(key + 1);
             self.pending.borrow_mut().insert(key, picture.downgrade());
@@ -373,7 +501,8 @@ impl Images {
             let _ = sender.send(ImageJob {
                 key,
                 path,
-                thumbnail: !backdrop,
+                fallback: poster_fallback,
+                thumbnail: !backdrop || width <= 360,
             });
         }
         picture
@@ -1143,13 +1272,14 @@ fn card_layout(
     priority: bool,
     landscape: bool,
 ) -> gtk::Overlay {
-    let (art_width, art_height) = if landscape || item.media_category == "MusicVideo" {
-        (320, 180)
-    } else if matches!(item.kind.as_str(), "Audio" | "MusicAlbum" | "MusicArtist") {
-        (180, 180)
-    } else {
-        (180, 270)
-    };
+    let (art_width, art_height) =
+        if landscape || (item.media_category == "MusicVideo" && item.kind != "BoxSet") {
+            (320, 180)
+        } else if matches!(item.kind.as_str(), "Audio" | "MusicAlbum" | "MusicArtist") {
+            (180, 180)
+        } else {
+            (180, 270)
+        };
     let card = gtk::Overlay::new();
     card.add_css_class("poster-frame");
     let motion = gtk::EventControllerMotion::new();
@@ -1221,11 +1351,12 @@ fn card_layout(
     icon.set_pixel_size(40);
     missing.append(&icon);
     missing.append(&label("Sin carátula", "metadata"));
-    missing.set_visible(poster.paintable().is_none());
+    missing.set_visible(poster.paintable().is_none() && !poster.has_css_class("art-loading"));
     poster.connect_paintable_notify(glib::clone!(
         #[weak]
         missing,
-        move |picture| missing.set_visible(picture.paintable().is_none())
+        move |picture| missing
+            .set_visible(picture.paintable().is_none() && !picture.has_css_class("art-loading"))
     ));
     artwork.add_overlay(&missing);
     let bar = gtk::ProgressBar::new();
@@ -1263,6 +1394,7 @@ fn card_layout(
     remaining.set_max_width_chars(21);
     remaining.set_wrap(false);
     remaining.set_height_request(18);
+    remaining.set_visible(item.playable());
     body.append(&remaining);
     button.set_child(Some(&body));
     card.set_child(Some(&button));
@@ -1606,7 +1738,7 @@ fn grid_priority(
         .max_children_per_line(16)
         .halign(gtk::Align::Start)
         .valign(gtk::Align::Start)
-        .homogeneous(true)
+        .homogeneous(false)
         .build();
     body.append(&flow);
     let more = gtk::Button::with_label(&crate::i18n::text("Mostrar más"));
@@ -1631,7 +1763,11 @@ fn grid_priority(
         move || {
             let end = (offset.get() + 60).min(items.len());
             for item in &items[offset.get()..end] {
-                flow.insert(&card_priority(item, &images, &nav, &play, priority), -1);
+                let child = gtk::FlowBoxChild::new();
+                child.set_halign(gtk::Align::Start);
+                child.set_valign(gtk::Align::Start);
+                child.set_child(Some(&card_priority(item, &images, &nav, &play, priority)));
+                flow.insert(&child, -1);
             }
             offset.set(end);
             more.set_visible(end < items.len());
@@ -1676,8 +1812,8 @@ fn stream_description(stream: &serde_json::Value) -> String {
 
 fn detail_tracks(item: &Item, play: &Play) -> gtk::Box {
     let body = vertical(8);
-    body.set_halign(gtk::Align::Start);
-    body.set_size_request(640, -1);
+    body.set_halign(gtk::Align::Fill);
+    body.set_hexpand(true);
     if let Some(video) = item
         .media_streams
         .iter()
@@ -1843,12 +1979,17 @@ fn detail_tracks(item: &Item, play: &Play) -> gtk::Box {
 }
 
 fn detail_actions(item: &Item, play: &Play, management: &gtk::Popover) -> gtk::Box {
-    let body = vertical(12);
+    let body = vertical(18);
+    body.add_css_class("detail-heading-panel");
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     let title = vertical(10);
     title.set_hexpand(true);
     title.append(&label(&item.title(), "detail-title"));
-    let duration = item.run_time_ticks.unwrap_or(0.0) / 10_000_000.0;
+    let duration = if item.playable() {
+        item.run_time_ticks.unwrap_or(0.0) / 10_000_000.0
+    } else {
+        0.0
+    };
     let remaining = duration
         - item
             .local_path()
@@ -1861,6 +2002,9 @@ fn detail_actions(item: &Item, play: &Play, management: &gtk::Popover) -> gtk::B
         .map(|s| format!("  ·  Termina a las {s}"))
         .unwrap_or_default();
     let mut metadata_item = item.clone();
+    if !item.playable() {
+        metadata_item.run_time_ticks = None;
+    }
     metadata_item.community_rating = None;
     metadata_item.official_rating.clear();
     let mut facts = crate::i18n::text(&format!(
@@ -1871,7 +2015,10 @@ fn detail_actions(item: &Item, play: &Play, management: &gtk::Popover) -> gtk::B
     .replace("  ·  ", "  :  ")
     .replace(" · ", "  :  ");
     if !item.official_rating.is_empty() {
-        facts.push_str(&format!("  :  {}", item.official_rating));
+        if !facts.is_empty() {
+            facts.push_str("  :  ");
+        }
+        facts.push_str(&item.official_rating);
     }
     let facts_label = label(&facts, "detail-facts");
     facts_label.set_wrap(true);
@@ -1914,7 +2061,7 @@ fn detail_actions(item: &Item, play: &Play, management: &gtk::Popover) -> gtk::B
         }
     }
     title.append(&metadata_row);
-    row.append(&title);
+    body.append(&title);
     if !item.playable() {
         body.append(&row);
         return body;
@@ -1926,6 +2073,8 @@ fn detail_actions(item: &Item, play: &Play, management: &gtk::Popover) -> gtk::B
     start.set_tooltip_text(Some(&crate::i18n::text("Reproducir")));
     row.append(&start);
     let error = label("", "metadata");
+    error.set_visible(false);
+    error.connect_label_notify(|label| label.set_visible(!label.text().is_empty()));
     let restart = gtk::Button::from_icon_name("view-refresh-symbolic");
     restart.set_tooltip_text(Some(&crate::i18n::text("Reproducir desde el principio")));
     restart.set_sensitive(item.playable() && !item.unavailable);
@@ -2260,6 +2409,330 @@ fn genre_detail(genre: &str, images: &Rc<Images>, nav: &adw::NavigationView, pla
     );
 }
 
+fn season_title(number: Option<u32>) -> String {
+    match number {
+        Some(0) => crate::i18n::text("Especiales"),
+        Some(number) => format!("{} {number}", crate::i18n::text("Temporada")),
+        None => crate::i18n::text("Sin temporada"),
+    }
+}
+
+fn season_detail(
+    series: &Item,
+    artwork: &Item,
+    title: &str,
+    episodes: &[Item],
+    images: &Rc<Images>,
+    nav: &adw::NavigationView,
+    play: &Play,
+) {
+    let content = gtk::Box::new(gtk::Orientation::Horizontal, 32);
+    margin(&content, 36);
+    content.set_margin_top(110);
+    let poster = images.picture(artwork, false, 300, 450, true);
+    poster.set_content_fit(gtk::ContentFit::Contain);
+    let poster_frame = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .vscrollbar_policy(gtk::PolicyType::Never)
+        .min_content_width(300)
+        .max_content_width(300)
+        .min_content_height(450)
+        .max_content_height(450)
+        .propagate_natural_width(false)
+        .propagate_natural_height(false)
+        .valign(gtk::Align::Start)
+        .child(&poster)
+        .build();
+    content.append(&poster_frame);
+    let list = vertical(14);
+    list.set_hexpand(true);
+    let header = gtk::Box::new(gtk::Orientation::Horizontal, 20);
+    header.add_css_class("season-heading");
+    let names = vertical(8);
+    names.set_hexpand(true);
+    names.append(&label(&series.title(), "title-3"));
+    names.append(&label(title, "detail-title"));
+    names.append(&label(
+        &format!("{} {}", episodes.len(), crate::i18n::text("episodios")),
+        "metadata",
+    ));
+    header.append(&names);
+    let mut current = episodes.to_vec();
+    for episode in &mut current {
+        play.progress.borrow().apply_to_item(episode);
+    }
+    if let Some(next) = current
+        .iter()
+        .find(|e| !e.unavailable && !e.user_data.played)
+        .or_else(|| current.iter().find(|e| !e.unavailable))
+    {
+        let start = play_button(next, play);
+        start.set_valign(gtk::Align::Center);
+        header.append(&start);
+    }
+    list.append(&header);
+    for episode in current {
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
+        row.add_css_class("season-episode");
+        let thumbnail = images.picture(&episode, true, 256, 144, true);
+        thumbnail.remove_css_class("top-backdrop");
+        thumbnail.add_css_class("resume-art");
+        thumbnail.set_content_fit(gtk::ContentFit::Cover);
+        let frame = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .vscrollbar_policy(gtk::PolicyType::Never)
+            .min_content_width(256)
+            .max_content_width(256)
+            .min_content_height(144)
+            .max_content_height(144)
+            .propagate_natural_width(false)
+            .propagate_natural_height(false)
+            .child(&thumbnail)
+            .build();
+        let overlay = gtk::Overlay::new();
+        overlay.set_child(Some(&frame));
+        let icon = gtk::Image::from_icon_name("media-playback-start-symbolic");
+        icon.set_pixel_size(32);
+        icon.add_css_class("detail-poster-icon");
+        icon.set_halign(gtk::Align::Center);
+        icon.set_valign(gtk::Align::Center);
+        icon.set_can_target(false);
+        overlay.add_overlay(&icon);
+        let direct = play_button(&episode, play);
+        direct.remove_css_class("pill");
+        direct.remove_css_class("suggested-action");
+        direct.add_css_class("detail-poster-button");
+        direct.set_child(Some(&overlay));
+        direct.set_valign(gtk::Align::Center);
+        row.append(&direct);
+        let info = vertical(10);
+        info.set_hexpand(true);
+        info.set_valign(gtk::Align::Center);
+        let name = label(
+            &format!("{}. {}", episode.index_number.unwrap_or(0), episode.name),
+            "title-3",
+        );
+        name.set_wrap(true);
+        info.append(&name);
+        let facts = gtk::Box::new(gtk::Orientation::Horizontal, 14);
+        let duration = episode.run_time_ticks.unwrap_or(0.0) / 10_000_000.0;
+        if duration > 0.0 {
+            facts.append(&label(
+                &format!("{} min", (duration / 60.0).round() as u64),
+                "metadata",
+            ));
+        }
+        if let Some(rating) = episode.community_rating {
+            let star = label("★", "rating-star");
+            facts.append(&star);
+            facts.append(&label(&format!("{rating:.1}"), "heading"));
+        }
+        info.append(&facts);
+        if !episode.overview.is_empty() {
+            let overview = label(&episode.overview, "synopsis");
+            overview.set_lines(4);
+            overview.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            overview.set_max_width_chars(80);
+            info.append(&overview);
+        }
+        let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let details = gtk::Button::from_icon_name("dialog-information-symbolic");
+        details.set_tooltip_text(Some(&crate::i18n::text("Información multimedia")));
+        details.add_css_class("flat");
+        details.connect_clicked(glib::clone!(
+            #[strong]
+            episode,
+            #[strong]
+            images,
+            #[weak]
+            nav,
+            #[strong]
+            play,
+            move |_| detail(&episode, &images, &nav, &play)
+        ));
+        actions.append(&details);
+        for (icon, tooltip, active, favorite) in [
+            (
+                "object-select-symbolic",
+                "Visto",
+                episode.user_data.played,
+                false,
+            ),
+            (
+                "emblem-favorite-symbolic",
+                "Favorito",
+                play.progress.borrow().favorite(&episode),
+                true,
+            ),
+        ] {
+            let toggle = gtk::ToggleButton::new();
+            toggle.set_icon_name(icon);
+            toggle.add_css_class("flat");
+            toggle.set_tooltip_text(Some(&crate::i18n::text(tooltip)));
+            toggle.set_active(active);
+            toggle.connect_toggled(glib::clone!(
+                #[strong]
+                episode,
+                #[strong]
+                play,
+                move |b| {
+                    let action = if favorite {
+                        LibraryAction::ToggleFavorite
+                    } else if b.is_active() {
+                        LibraryAction::Watched
+                    } else {
+                        LibraryAction::Unwatched
+                    };
+                    if let Err(error) = play.progress.borrow_mut().edit(&episode, action) {
+                        eprintln!("{error}");
+                        return;
+                    }
+                    play.refresh_cards();
+                    play.changed.activate(None);
+                }
+            ));
+            actions.append(&toggle);
+        }
+        let menu = gtk::MenuButton::builder()
+            .icon_name("view-more-symbolic")
+            .tooltip_text(crate::i18n::text("Más opciones"))
+            .build();
+        menu.add_css_class("flat");
+        menu.set_popover(Some(&title_menu(&episode, images, nav, play, true)));
+        actions.append(&menu);
+        info.append(&actions);
+        row.append(&info);
+        list.append(&row);
+    }
+    content.append(&list);
+    let scroll = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .child(&content)
+        .build();
+    scroll.add_css_class("detail-scroll");
+    let stage = gtk::Overlay::new();
+    stage.set_child(Some(&vertical(0)));
+    let background = images.picture(series, true, 400, 400, true);
+    background.set_hexpand(true);
+    background.set_vexpand(true);
+    background.set_can_target(false);
+    stage.add_overlay(&background);
+    let shade = vertical(0);
+    shade.add_css_class("detail-shade");
+    shade.set_can_target(false);
+    stage.add_overlay(&shade);
+    stage.add_overlay(&scroll);
+    nav.push(&adw::NavigationPage::new(&stage, title));
+}
+
+fn series_sections(
+    series: &Item,
+    mut episodes: Vec<Item>,
+    images: &Rc<Images>,
+    nav: &adw::NavigationView,
+    play: &Play,
+) -> gtk::Box {
+    let body = vertical(30);
+    episodes.retain(|item| item.kind == "Episode");
+    episodes.sort_by_key(|item| (item.parent_index_number, item.index_number));
+    for item in &mut episodes {
+        play.progress.borrow().apply_to_item(item);
+    }
+    let next = episodes
+        .iter()
+        .filter(|item| {
+            !item.unavailable
+                && !item.user_data.played
+                && item.user_data.playback_position_ticks > 0.0
+        })
+        .max_by_key(|item| play.progress.borrow().last_played(item))
+        .or_else(|| {
+            episodes
+                .iter()
+                .find(|item| !item.unavailable && !item.user_data.played)
+        });
+    if let Some(next) = next {
+        let continuation = vertical(14);
+        continuation.append(&label("A continuación", "section-title"));
+        continuation.append(&card_layout(next, images, nav, play, true, true));
+        body.append(&continuation);
+    }
+    let mut seasons = std::collections::BTreeMap::<Option<u32>, Vec<Item>>::new();
+    for episode in episodes {
+        seasons
+            .entry(episode.parent_index_number)
+            .or_default()
+            .push(episode);
+    }
+    body.append(&label("Temporadas", "section-title"));
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
+    for (number, episodes) in seasons {
+        let title = season_title(number);
+        let mut artwork = series.clone();
+        if let Some(path) = number.and_then(|n| series.season_posters.get(&n.to_string())) {
+            artwork.local_poster = path.clone();
+        }
+        let content = vertical(10);
+        let picture = images.picture(&artwork, false, 180, 270, true);
+        picture.set_content_fit(gtk::ContentFit::Contain);
+        let frame = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .vscrollbar_policy(gtk::PolicyType::Never)
+            .min_content_width(180)
+            .max_content_width(180)
+            .min_content_height(270)
+            .max_content_height(270)
+            .propagate_natural_width(false)
+            .propagate_natural_height(false)
+            .child(&picture)
+            .build();
+        content.append(&frame);
+        content.append(&label(&title, "heading"));
+        content.append(&label(
+            &format!("{} {}", episodes.len(), crate::i18n::text("episodios")),
+            "metadata",
+        ));
+        let button = gtk::Button::new();
+        button.add_css_class("poster-card");
+        button.set_child(Some(&content));
+        button.set_valign(gtk::Align::Start);
+        button.connect_clicked(glib::clone!(
+            #[strong]
+            images,
+            #[weak]
+            nav,
+            #[strong]
+            play,
+            #[strong]
+            series,
+            move |_| {
+                season_detail(&series, &artwork, &title, &episodes, &images, &nav, &play);
+            }
+        ));
+        if std::env::var("PROJEKTOR_SEASON_PREVIEW").ok().as_deref()
+            == number.map(|n| n.to_string()).as_deref()
+        {
+            glib::timeout_add_local_once(
+                Duration::from_secs(1),
+                glib::clone!(
+                    #[weak]
+                    button,
+                    move || button.emit_clicked()
+                ),
+            );
+        }
+        row.append(&button);
+    }
+    let scroll = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Automatic)
+        .vscrollbar_policy(gtk::PolicyType::Never)
+        .propagate_natural_height(true)
+        .child(&row)
+        .build();
+    body.append(&scroll);
+    body
+}
+
 fn detail(item: &Item, images: &Rc<Images>, nav: &adw::NavigationView, play: &Play) {
     if item.kind == "Person" {
         person_detail(item, images, nav, play);
@@ -2268,19 +2741,24 @@ fn detail(item: &Item, images: &Rc<Images>, nav: &adw::NavigationView, play: &Pl
     let body = vertical(0);
     let information = vertical(20);
     margin(&information, 36);
-    information.set_margin_top(190);
+    information.set_margin_top(if item.kind == "Series" { 70 } else { 110 });
     let management = title_menu(item, images, nav, play, true);
-    let summary = gtk::Box::new(gtk::Orientation::Horizontal, 28);
+    let summary = gtk::Box::new(gtk::Orientation::Horizontal, 40);
     summary.set_valign(gtk::Align::Start);
-    let poster = images.picture(item, false, 280, 420, true);
+    let (poster_width, poster_height) = if item.kind == "Series" {
+        (320, 480)
+    } else {
+        (360, 540)
+    };
+    let poster = images.picture(item, false, poster_width, poster_height, true);
     poster.set_content_fit(gtk::ContentFit::Contain);
     let frame = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
         .vscrollbar_policy(gtk::PolicyType::Never)
-        .min_content_width(280)
-        .max_content_width(280)
-        .min_content_height(420)
-        .max_content_height(420)
+        .min_content_width(poster_width)
+        .max_content_width(poster_width)
+        .min_content_height(poster_height)
+        .max_content_height(poster_height)
         .propagate_natural_width(false)
         .propagate_natural_height(false)
         .valign(gtk::Align::Start)
@@ -2310,7 +2788,8 @@ fn detail(item: &Item, images: &Rc<Images>, nav: &adw::NavigationView, play: &Pl
     } else {
         summary.append(&frame);
     }
-    let text = vertical(14);
+    let text = vertical(24);
+    text.add_css_class("detail-information");
     text.set_hexpand(true);
     text.append(&detail_actions(item, play, &management));
     if item.playable() {
@@ -2475,6 +2954,12 @@ fn detail(item: &Item, images: &Rc<Images>, nav: &adw::NavigationView, play: &Pl
     text.append(&links);
     summary.append(&text);
     information.append(&summary);
+    let children = vertical(24);
+    if item.kind == "Series" {
+        text.append(&children);
+    } else {
+        information.append(&children);
+    }
     let cast: Vec<_> = item
         .people
         .iter()
@@ -2557,7 +3042,7 @@ fn detail(item: &Item, images: &Rc<Images>, nav: &adw::NavigationView, play: &Pl
     }
     if !item.playable() {
         let pending = label("Cargando títulos…", "metadata");
-        information.append(&pending);
+        children.append(&pending);
         let (tx, rx) = mpsc::channel();
         let id = item.id.clone();
         thread::spawn(move || {
@@ -2567,9 +3052,11 @@ fn detail(item: &Item, images: &Rc<Images>, nav: &adw::NavigationView, play: &Pl
             Duration::from_millis(100),
             glib::clone!(
                 #[weak]
-                information,
+                children,
                 #[weak]
                 pending,
+                #[strong]
+                item,
                 #[strong]
                 images,
                 #[weak]
@@ -2583,8 +3070,15 @@ fn detail(item: &Item, images: &Rc<Images>, nav: &adw::NavigationView, play: &Pl
                         match result {
                             Ok(c) => {
                                 pending.set_visible(false);
-                                information
-                                    .append(&grid_priority(c.items, &images, &nav, &play, true));
+                                if item.kind == "Series" {
+                                    children.append(&series_sections(
+                                        &item, c.items, &images, &nav, &play,
+                                    ));
+                                } else {
+                                    children.append(&grid_priority(
+                                        c.items, &images, &nav, &play, true,
+                                    ));
+                                }
                             }
                             Err(e) => pending.set_text(&crate::i18n::text(&e)),
                         }
@@ -2603,6 +3097,8 @@ fn detail(item: &Item, images: &Rc<Images>, nav: &adw::NavigationView, play: &Pl
     let stage = gtk::Overlay::new();
     stage.set_child(Some(&gtk::Box::new(gtk::Orientation::Vertical, 0)));
     let background = images.picture(item, true, 400, 400, true);
+    background.remove_css_class("top-backdrop");
+    background.set_content_fit(gtk::ContentFit::Cover);
     background.set_hexpand(true);
     background.set_vexpand(true);
     background.set_can_target(false);
@@ -2776,7 +3272,7 @@ pub fn build(
         "Inicio",
         "Películas",
         "Series",
-        "Colecciones",
+        "Sagas",
         "Favoritos",
         "Videos musicales",
         "Música",
@@ -4065,19 +4561,76 @@ mod tests {
         assert!(watching_items(&c, &p).is_empty());
     }
     #[test]
-    fn accepts_absolute_paths_without_machine_specific_remapping() {
-        let item = Item {
-            path: "/media/movies/example.mkv".into(),
+    fn maps_only_known_mounts() {
+        let i = Item {
+            path: "/mnt/toshiba2/videos2/Peliculas2/A.mkv".into(),
             ..Default::default()
         };
         assert_eq!(
-            item.local_path().as_deref(),
-            Some("/media/movies/example.mkv")
+            i.local_path().unwrap(),
+            "/media/Nas2/videos2/Peliculas2/A.mkv"
         );
-        let remote = Item {
-            path: "https://example.com/video".into(),
-            ..Default::default()
-        };
-        assert!(remote.local_path().is_none());
+        assert_eq!(
+            Item {
+                path: "/tmp/projektor-test/file.mkv".into(),
+                ..Default::default()
+            }
+            .local_path()
+            .as_deref(),
+            Some("/tmp/projektor-test/file.mkv")
+        );
+        assert!(
+            Item {
+                path: "https://example.com/video".into(),
+                ..Default::default()
+            }
+            .local_path()
+            .is_none()
+        );
     }
+}
+
+// Prepara el mismo formato de caché que usa la biblioteca, sin abrir ventanas ni el motor.
+pub fn prepare_thumbnails(manifest: &str) -> Result<(), String> {
+    let paths: Vec<PathBuf> =
+        serde_json::from_slice(&std::fs::read(manifest).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+    let total = paths.len();
+    let jobs = Arc::new(Mutex::new(paths.into_iter()));
+    let (send, receive) = mpsc::channel();
+    for _ in 0..4 {
+        let jobs = jobs.clone();
+        let send = send.clone();
+        thread::spawn(move || {
+            loop {
+                let Some(path) = jobs.lock().unwrap().next() else {
+                    break;
+                };
+                let ready = load_artwork(&path, 360, 540, true).is_some();
+                if send.send((path, ready)).is_err() {
+                    break;
+                }
+            }
+        });
+    }
+    drop(send);
+    let mut failed = Vec::new();
+    let mut completed = 0;
+    for (path, ready) in receive {
+        completed += 1;
+        if !ready {
+            failed.push(path);
+        }
+        if completed % 100 == 0 || completed == total {
+            eprintln!("Miniaturas: {completed}/{total}; errores: {}", failed.len());
+        }
+    }
+    println!(
+        "{}",
+        serde_json::json!({"total": total, "prepared": completed - failed.len(), "failed": failed})
+    );
+    if completed != total {
+        return Err("Preparación incompleta".into());
+    }
+    Ok(())
 }

@@ -1,16 +1,21 @@
+mod autoplay;
 mod backdrop;
 mod cast;
 mod catalog;
 mod home_layout;
 mod i18n;
+mod image_decode;
 mod library;
 mod metadata;
 mod mpv;
+mod navigation;
 mod profiles;
 mod progress;
 mod settings;
 mod shortcuts;
 mod subtitles;
+mod timeline;
+mod window_state;
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
 use std::{
@@ -88,6 +93,19 @@ fn clock(seconds: f64) -> String {
     format!("{:02}:{:02}:{:02}", t / 3600, t / 60 % 60, t % 60)
 }
 fn main() -> glib::ExitCode {
+    if std::env::args().nth(1).as_deref() == Some("--prepare-thumbnails") {
+        return match std::env::args()
+            .nth(2)
+            .ok_or("Falta el archivo de rutas".to_string())
+            .and_then(|path| library::prepare_thumbnails(&path))
+        {
+            Ok(()) => glib::ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("{error}");
+                glib::ExitCode::FAILURE
+            }
+        };
+    }
     // Recupera temporales huérfanos tras una interrupción brusca de la sesión anterior.
     std::thread::spawn(|| {
         let _ = std::process::Command::new("/usr/bin/python3")
@@ -167,6 +185,7 @@ fn build(app: &adw::Application) {
             850
         })
         .build();
+    window_state::install(&main, app);
     let main_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let main_header = adw::HeaderBar::new();
     main_header.set_title_widget(Some(&adw::WindowTitle::new("Projektor", "")));
@@ -247,10 +266,32 @@ fn build(app: &adw::Application) {
     let video_box = gtk::Overlay::new();
     let header = adw::HeaderBar::new();
     let title = adw::WindowTitle::new("Reproductor", "");
+    let fullscreen_controls = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    let minimize_window = gtk::Button::from_icon_name("window-minimize-symbolic");
+    minimize_window.set_tooltip_text(Some(&crate::i18n::text("Minimizar")));
+    let close_window = gtk::Button::from_icon_name("window-close-symbolic");
+    close_window.set_tooltip_text(Some(&crate::i18n::text("Cerrar")));
+    fullscreen_controls.append(&minimize_window);
+    fullscreen_controls.append(&close_window);
+    fullscreen_controls.set_visible(main.is_fullscreen());
+    header.pack_end(&fullscreen_controls);
+    minimize_window.connect_clicked(glib::clone!(
+        #[weak]
+        main,
+        move |_| main.minimize()
+    ));
+    close_window.connect_clicked(glib::clone!(
+        #[weak]
+        main,
+        move |_| main.close()
+    ));
     main.connect_fullscreened_notify(glib::clone!(
+        #[weak]
+        fullscreen_controls,
         #[weak]
         header,
         move |window| {
+            fullscreen_controls.set_visible(window.is_fullscreen());
             header.set_show_start_title_buttons(!window.is_fullscreen());
             header.set_show_end_title_buttons(!window.is_fullscreen());
         }
@@ -330,21 +371,37 @@ fn build(app: &adw::Application) {
     video_box.set_child(Some(&area));
     let controls = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
-        .spacing(8)
-        .margin_start(18)
-        .margin_end(18)
-        .margin_top(10)
-        .margin_bottom(14)
+        .spacing(0)
+        .margin_start(8)
+        .margin_end(8)
+        .margin_top(0)
+        .margin_bottom(4)
         .build();
     let seek = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 1.0, 1.0);
     seek.set_draw_value(false);
     seek.set_sensitive(false);
-    seek.set_tooltip_text(Some(&crate::i18n::text("Posición de reproducción")));
+    seek.update_property(&[gtk::accessible::Property::Label(&crate::i18n::text(
+        "Posición de reproducción",
+    ))]);
     controls.append(&seek);
+    timeline::install(&seek, &player);
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-    let back = gtk::Button::with_label(&crate::i18n::text("−10 s"));
-    let pause = gtk::Button::with_label(&crate::i18n::text("Reproducir"));
-    let forward = gtk::Button::with_label(&crate::i18n::text("+10 s"));
+    let back = gtk::Button::from_icon_name("media-seek-backward-symbolic");
+    let pause = gtk::Button::from_icon_name("media-playback-start-symbolic");
+    let forward = gtk::Button::from_icon_name("media-seek-forward-symbolic");
+    for (button, svg) in [
+        (&back, include_str!("../resources/seek-back-10.svg")),
+        (&forward, include_str!("../resources/seek-forward-10.svg")),
+    ] {
+        if let Ok(pixbuf) = gtk::gdk_pixbuf::Pixbuf::from_read(std::io::Cursor::new(svg.as_bytes()))
+        {
+            let image = gtk::Image::from_paintable(Some(&gdk::Texture::for_pixbuf(&pixbuf)));
+            image.set_pixel_size(24);
+            button.set_child(Some(&image));
+        }
+    }
+    let navigation = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    row.append(&navigation);
     row.append(&back);
     row.append(&pause);
     row.append(&forward);
@@ -363,32 +420,70 @@ fn build(app: &adw::Application) {
     volume.set_width_request(100);
     volume.set_draw_value(false);
     volume.set_tooltip_text(Some(&crate::i18n::text("Volumen (↑ / ↓) · Silenciar (M)")));
-    let volume_label = gtk::Label::new(Some(&crate::i18n::text("Volumen")));
-    row.append(&volume_label);
-    row.append(&volume);
-    controls.append(&row);
-    let tracks_row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+    let volume_label = gtk::Image::from_icon_name("audio-volume-high-symbolic");
     let audio = crate::i18n::dropdown(&[]);
-    audio.set_hexpand(true);
+    audio.set_hexpand(false);
     audio.set_tooltip_text(Some(&crate::i18n::text("Pista de audio (A / Shift+A)")));
     let subtitles = crate::i18n::dropdown(&[]);
-    subtitles.set_hexpand(true);
+    subtitles.set_hexpand(false);
     subtitles.set_tooltip_text(Some(&crate::i18n::text(
         "Subtítulos: S cambia pista · Ctrl+↑ sube · Ctrl+↓ baja · R/T también",
     )));
-    tracks_row.append(&gtk::Label::new(Some(&crate::i18n::text("Audio"))));
-    tracks_row.append(&audio);
-    tracks_row.append(&gtk::Label::new(Some(&crate::i18n::text("Subtítulos"))));
-    tracks_row.append(&subtitles);
-    controls.append(&tracks_row);
+    row.append(&gtk::Label::new(Some(&crate::i18n::text("Audio"))));
+    row.append(&audio);
+    row.append(&gtk::Label::new(Some(&crate::i18n::text("Subtítulos"))));
+    row.append(&subtitles);
+
     let diagnostic = gtk::Label::new(Some(&crate::i18n::text("Esperando video")));
     diagnostic.add_css_class("caption");
     diagnostic.add_css_class("status");
     diagnostic.set_wrap(true);
-    controls.append(&diagnostic);
+    diagnostic.set_margin_top(12);
+    diagnostic.set_margin_bottom(12);
+    diagnostic.set_margin_start(16);
+    diagnostic.set_margin_end(16);
+    let info = gtk::MenuButton::builder()
+        .label("ⓘ")
+        .tooltip_text(crate::i18n::text("Información multimedia"))
+        .build();
+    let info_popover = gtk::Popover::new();
+    info_popover.set_child(Some(&diagnostic));
+    info.set_popover(Some(&info_popover));
+    row.append(&info);
+    row.append(&volume_label);
+    row.append(&volume);
+    let row_scroll = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Automatic)
+        .vscrollbar_policy(gtk::PolicyType::Never)
+        .propagate_natural_height(true)
+        .child(&row)
+        .build();
+    controls.append(&row_scroll);
     controls.set_valign(gtk::Align::End);
     controls.add_css_class("player-controls");
     video_box.add_overlay(&controls);
+    // En ventana, el video termina antes de los controles para proteger los subtítulos.
+    video_box.add_tick_callback(glib::clone!(
+        #[weak]
+        area,
+        #[weak]
+        controls,
+        #[weak]
+        main,
+        #[upgrade_or]
+        glib::ControlFlow::Break,
+        move |_, _| {
+            let bottom = if main.is_fullscreen() {
+                0
+            } else {
+                controls.height() + controls.margin_bottom() + 4
+            };
+            if area.margin_bottom() != bottom {
+                area.set_margin_bottom(bottom);
+            }
+            glib::ControlFlow::Continue
+        }
+    ));
     let osd = Osd::new(&video_box);
     views.connect_visible_child_notify(glib::clone!(
         #[strong]
@@ -411,6 +506,11 @@ fn build(app: &adw::Application) {
             controls.set_visible(true);
             video_box.set_cursor_from_name(None);
         }
+    ));
+    main.connect_fullscreened_notify(glib::clone!(
+        #[strong]
+        wake_controls,
+        move |_| wake_controls()
     ));
     let motion = gtk::EventControllerMotion::new();
     motion.set_propagation_phase(gtk::PropagationPhase::Capture);
@@ -447,10 +547,14 @@ fn build(app: &adw::Application) {
             controls,
             #[strong]
             last_activity,
+            #[weak]
+            main,
             #[upgrade_or]
             glib::ControlFlow::Break,
             move || {
-                if video_box.is_mapped() && last_activity.get().elapsed() >= Duration::from_secs(3)
+                if main.is_fullscreen()
+                    && video_box.is_mapped()
+                    && last_activity.get().elapsed() >= Duration::from_secs(3)
                 {
                     header.set_visible(false);
                     controls.set_visible(false);
@@ -462,7 +566,10 @@ fn build(app: &adw::Application) {
     );
     views.add_named(&video_box, Some("player"));
     views.set_visible_child_name("library");
+    let playback_epoch = Rc::new(Cell::new(0_u64));
     let return_to_library: Rc<dyn Fn()> = Rc::new(glib::clone!(
+        #[strong]
+        playback_epoch,
         #[strong]
         player,
         #[strong]
@@ -470,6 +577,7 @@ fn build(app: &adw::Application) {
         #[weak]
         views,
         move || {
+            playback_epoch.set(playback_epoch.get().wrapping_add(1));
             progress.borrow_mut().checkpoint(&player.state());
             player.command(&["stop"]);
             views.set_visible_child_name("library");
@@ -569,6 +677,8 @@ fn build(app: &adw::Application) {
     );
     let start_media: Rc<dyn Fn(String, f64, String)> = Rc::new(glib::clone!(
         #[strong]
+        playback_epoch,
+        #[strong]
         player,
         #[weak]
         views,
@@ -591,6 +701,7 @@ fn build(app: &adw::Application) {
         #[strong]
         progress,
         move |path: String, start: f64, name: String| {
+            playback_epoch.set(playback_epoch.get().wrapping_add(1));
             progress.borrow_mut().checkpoint(&player.state());
             progress.borrow_mut().begin(&path, start);
             preferences
@@ -616,6 +727,22 @@ fn build(app: &adw::Application) {
             views.set_visible_child_name("player");
         }
     ));
+    let (previous_title, next_title) = navigation::install(
+        &navigation,
+        &views,
+        &player,
+        progress.clone(),
+        start_media.clone(),
+    );
+    autoplay::install(
+        &video_box,
+        &views,
+        &player,
+        progress.clone(),
+        playback_epoch,
+        start_media.clone(),
+        return_to_library.clone(),
+    );
     let open_media: Rc<dyn Fn(String, f64, String)> = Rc::new(glib::clone!(
         #[strong]
         start_media,
@@ -623,8 +750,6 @@ fn build(app: &adw::Application) {
         progress,
         #[strong]
         player,
-        #[weak]
-        main,
         move |path: String, remote: f64, name: String| {
             progress.borrow_mut().checkpoint(&player.state());
             if remote < 0.0 {
@@ -632,22 +757,12 @@ fn build(app: &adw::Application) {
                 return;
             }
             let position = progress.borrow().resume_at(&path, remote);
-            if !(test_mode && std::env::var_os("PROJEKTOR_PROGRESS_TEST").is_none())
-                && let Some(seconds) = position
-            {
-                let start: Rc<dyn Fn(f64)> = Rc::new(glib::clone!(
-                    #[strong]
-                    start_media,
-                    #[strong]
-                    path,
-                    #[strong]
-                    name,
-                    move |seconds| start_media(path.clone(), seconds, name.clone())
-                ));
-                progress::ask(&main, &name, seconds, start);
+            let seconds = if test_mode && std::env::var_os("PROJEKTOR_PROGRESS_TEST").is_none() {
+                remote
             } else {
-                start_media(path, if test_mode { remote } else { 0.0 }, name);
-            }
+                position.unwrap_or(0.0)
+            };
+            start_media(path, seconds, name);
         }
     ));
     glib::timeout_add_local(
@@ -904,6 +1019,10 @@ fn build(app: &adw::Application) {
     keys.set_propagation_phase(gtk::PropagationPhase::Capture);
     keys.connect_key_pressed(glib::clone!(
         #[weak]
+        previous_title,
+        #[weak]
+        next_title,
+        #[weak]
         video,
         #[weak]
         pause,
@@ -959,6 +1078,24 @@ fn build(app: &adw::Application) {
                 return glib::Propagation::Stop;
             }
             match key {
+                gdk::Key::F12 => match player.capture_frame() {
+                    Ok(path) => osd.show(
+                        "camera-photo-symbolic",
+                        &format!("{} {}", crate::i18n::text("Captura:"), path.display()),
+                        None,
+                    ),
+                    Err(error) => osd.show("dialog-error-symbolic", &error, None),
+                },
+                gdk::Key::n | gdk::Key::N | gdk::Key::p | gdk::Key::P => {
+                    let button = if matches!(key, gdk::Key::n | gdk::Key::N) {
+                        &next_title
+                    } else {
+                        &previous_title
+                    };
+                    if button.is_sensitive() {
+                        button.emit_clicked();
+                    }
+                }
                 gdk::Key::a | gdk::Key::A | gdk::Key::s | gdk::Key::S => {
                     let is_audio = matches!(key, gdk::Key::a | gdk::Key::A);
                     let widget = if is_audio { &audio } else { &subtitles };
@@ -1004,14 +1141,39 @@ fn build(app: &adw::Application) {
                         }
                     }
                 }
+                gdk::Key::z | gdk::Key::Z | gdk::Key::x | gdk::Key::X => {
+                    let state = player.state();
+                    if state.loaded && !state.idle && !state.path.is_empty() {
+                        let step = if modifiers.contains(gdk::ModifierType::SHIFT_MASK) {
+                            1.0
+                        } else {
+                            0.1
+                        };
+                        let delta = if matches!(key, gdk::Key::z | gdk::Key::Z) {
+                            -step
+                        } else {
+                            step
+                        };
+                        match preferences
+                            .borrow_mut()
+                            .adjust_subtitle_delay(&state.path, delta)
+                        {
+                            Ok(delay) => {
+                                player.command(&["set", "sub-delay", &delay.to_string()]);
+                                osd.show(
+                                    "media-view-subtitles-symbolic",
+                                    &format!("Retardo de subtítulos: {delay:+.1} s"),
+                                    None,
+                                );
+                            }
+                            Err(error) => osd.show("dialog-error-symbolic", &error, None),
+                        }
+                    }
+                }
                 gdk::Key::r | gdk::Key::R | gdk::Key::t | gdk::Key::T => {
                     let state = player.state();
                     if state.loaded && !state.idle && !state.path.is_empty() {
-                        let current = 100.0
-                            - preferences
-                                .borrow()
-                                .for_title(&state.path)
-                                .subtitle_position;
+                        let current = 100.0 - player.subtitle_position();
                         let step = if modifiers.contains(gdk::ModifierType::SHIFT_MASK) {
                             5.0
                         } else {
@@ -1197,11 +1359,16 @@ fn build(app: &adw::Application) {
                         clock(s.position)
                     )));
                 }
-                volume_label.set_text(&crate::i18n::text(if s.muted {
+                volume_label.set_icon_name(Some(if s.muted {
+                    "audio-volume-muted-symbolic"
+                } else {
+                    "audio-volume-high-symbolic"
+                }));
+                volume_label.set_tooltip_text(Some(&crate::i18n::text(if s.muted {
                     "Silenciado (M)"
                 } else {
                     "Volumen"
-                }));
+                })));
                 let name = metadata_title.borrow();
                 title.set_title(&crate::i18n::text(if !name.is_empty() {
                     &name
@@ -1221,11 +1388,18 @@ fn build(app: &adw::Application) {
                 seek.set_range(0.0, s.duration.max(1.0));
                 seek.set_value(s.position);
                 pause.set_sensitive(!s.idle);
-                pause.set_label(&crate::i18n::text(if s.paused || s.eof {
-                    "Reproducir"
+                pause.set_icon_name(if s.paused || s.eof || s.idle {
+                    "media-playback-start-symbolic"
                 } else {
-                    "Pausar"
-                }));
+                    "media-playback-pause-symbolic"
+                });
+                pause.update_property(&[gtk::accessible::Property::Label(&crate::i18n::text(
+                    if s.paused || s.eof || s.idle {
+                        "Reproducir"
+                    } else {
+                        "Pausar"
+                    },
+                ))]);
                 time.set_text(&crate::i18n::text(&format!(
                     "{} / {}",
                     clock(s.position),
@@ -1539,8 +1713,6 @@ fn build(app: &adw::Application) {
                     match mode.as_str() {
                         "seed" => assert!((s.position - 12.0).abs() < 0.5),
                         "resume" | "preview" => assert!(s.position >= 12.0 && s.position < 19.0),
-                        "restart" => assert!(s.position > 0.2 && s.position < 6.0),
-                        "cancel" => assert!(s.idle),
                         _ => panic!("Modo de prueba desconocido"),
                     }
                     eprintln!("PROGRESS_TEST PASS: {mode} posición={}", s.position);

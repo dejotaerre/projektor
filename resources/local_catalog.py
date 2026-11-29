@@ -68,6 +68,8 @@ def connect():
         PRAGMA user_version=5;
         """)
     db.execute('CREATE TABLE IF NOT EXISTS ratings_cache (path TEXT PRIMARY KEY, imdb_id TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL)')
+    db.execute("CREATE TABLE IF NOT EXISTS saga_checks (movie_id TEXT PRIMARY KEY, data TEXT, updated INTEGER NOT NULL, retry INTEGER NOT NULL DEFAULT 0)")
+    db.execute("CREATE TABLE IF NOT EXISTS saga_links (path TEXT PRIMARY KEY, collection_id TEXT NOT NULL)")
     return db
 
 def folders(db):
@@ -129,6 +131,10 @@ def cached_art(item, backdrop=False):
 
 def put(db, folder_id, item, parent=None, season=0, episode=0):
     previous = db.execute('SELECT data FROM media WHERE path=?', (item['Path'],)).fetchone()
+    if previous:
+        old = json.loads(previous['data'])
+        for field in ('SeasonPosters', 'EpisodeStill'):
+            if old.get(field): item[field] = old[field]
     item['AddedAt'] = (json.loads(previous['data']).get('AddedAt') or Path(item['Path']).stat().st_mtime) if previous else time.time()
     db.execute('''INSERT INTO media(id,folder_id,path,parent_id,kind,name,season,episode,available,data)
       VALUES(?,?,?,?,?,?,?,?,1,?) ON CONFLICT(path) DO UPDATE SET parent_id=excluded.parent_id,
@@ -270,13 +276,29 @@ def scan(db, only_paths=None, only_folders=None):
             errors.append(str(root)+': '+str(error))
     return {'message': str(total)+' videos escaneados.' + (' Carpetas con incidencias: '+'; '.join(errors) if errors else ''), 'folders':folders(db)}
 
+def series_aliases(db):
+    # Agrupar únicamente identidades confirmadas; los nombres iguales no bastan.
+    groups = {}
+    for row in db.execute("SELECT id,path,data,available FROM media WHERE kind='Series' ORDER BY available DESC,id"):
+        data = json.loads(row['data'])
+        override = db.execute('SELECT data FROM metadata_overrides WHERE path=?', (row['path'],)).fetchone()
+        if override: data.update(json.loads(override['data']))
+        ids = data.get('ProviderIds') or {}
+        key = next(((provider, str(ids[provider])) for provider in ('Tmdb', 'Tvdb', 'Imdb') if ids.get(provider)), ('local', row['id']))
+        groups.setdefault(key, []).append(row['id'])
+    return {identifier: members[0] for members in groups.values() for identifier in members}
+
 def query(db, parent=None):
+    aliases = series_aliases(db)
+
     if parent and db.execute("SELECT 1 FROM media WHERE id=? AND kind='MusicArtist'",(parent,)).fetchone():
         rows = db.execute('SELECT m.* FROM music_links l JOIN media m ON m.id=l.album_id WHERE l.artist_id=? AND m.available=1 ORDER BY m.name',(parent,))
     elif parent and db.execute('SELECT 1 FROM collections WHERE id=?',(parent,)).fetchone():
         rows = db.execute('SELECT m.* FROM collection_members cm JOIN media m ON m.path=cm.path WHERE cm.collection_id=? ORDER BY cm.position,m.name',(parent,))
     elif parent:
-        rows = db.execute('SELECT * FROM media WHERE parent_id=? ORDER BY season,episode,name',(parent,))
+        canonical = aliases.get(parent, parent)
+        members = [key for key, value in aliases.items() if value == canonical] or [parent]
+        rows = db.execute('SELECT * FROM media WHERE parent_id IN (' + ','.join('?' for _ in members) + ') ORDER BY season,episode,name', members)
     else:
         rows = db.execute('SELECT * FROM media ORDER BY kind,name COLLATE NOCASE')
     folder_list = folders(db)
@@ -286,6 +308,8 @@ def query(db, parent=None):
     shows = {r['id']: overrides[r['path']] for r in db.execute("SELECT id,path FROM media WHERE kind='Series'") if r['path'] in overrides}
     items = []
     for row in rows:
+        if not parent and row['kind'] == 'Series' and aliases.get(row['id'], row['id']) != row['id']:
+            continue
         item = json.loads(row['data'])
         local_title = item.get('Name', '')
         item.update(overrides.get(row['path'], {}))
@@ -298,7 +322,8 @@ def query(db, parent=None):
             show = shows[row['parent_id']]
             if show.get('Name'): item['SeriesName'] = show['Name']
             for field in ('LocalPoster', 'LocalBackdrop'):
-                if show.get(field): item[field] = show[field]
+                if show.get(field) and not item.get(field): item[field] = show[field]
+        if item.get('EpisodeStill'): item['LocalBackdrop'] = item['EpisodeStill']
         item['Unavailable'] = not bool(row['available']) or not availability.get(row['folder_id'], False)
         items.append(item)
     if not parent:
@@ -318,10 +343,10 @@ def query(db, parent=None):
     except (OSError,ValueError): title_overrides={}
     if not isinstance(title_overrides,dict): title_overrides={}
     for item in items:
-        if item.get('Type') not in ('Movie','Series'):continue
+        if item.get('Type') not in ('Movie','Series','BoxSet'):continue
         if item.get('MediaCategory')=='MusicVideo':continue
         item['LocalizedTitle']=item.get('Name','')
-        kind='movie' if item['Type']=='Movie' else 'tv'
+        kind='collection' if item['Type']=='BoxSet' else ('movie' if item['Type']=='Movie' else 'tv')
         identifier=(item.get('ProviderIds') or {}).get('Tmdb') or item.get('MetadataId','')
         english=item.get('EnglishTitle') or titles.get(kind+'/'+str(identifier),'')
         item['EnglishTitle']=english
@@ -332,10 +357,61 @@ def query(db, parent=None):
         if isinstance(preferred,str) and preferred.strip():item['Name']=preferred.strip()
     return {'items':items,'resume':[],'next_up':[],'local':True}
 
+def next_episode(db, path):
+    current = db.execute("SELECT parent_id,season,episode FROM media WHERE kind='Episode' AND path=?", (path,)).fetchone()
+    if not current or not current['parent_id']:
+        return None
+    aliases = series_aliases(db)
+    canonical = aliases.get(current['parent_id'], current['parent_id'])
+    members = [key for key, value in aliases.items() if value == canonical] or [current['parent_id']]
+    paths = [r['path'] for r in db.execute(
+        "SELECT path FROM media WHERE kind='Episode' AND parent_id IN (" + ','.join('?' for _ in members) + ") AND available=1 "
+        "AND (season>? OR (season=? AND episode>?)) ORDER BY season,episode,path",
+        (*members, current['season'], current['season'], current['episode']))]
+    items = {i['Path']: i for i in query(db, current['parent_id'])['items'] if i.get('Path') and not i.get('Unavailable')}
+    return next((items[p] for p in paths if p in items and Path(p).is_file()), None)
+
+def playback_navigation(db, path):
+    row=db.execute('SELECT * FROM media WHERE path=?',(path,)).fetchone()
+    result={'previous':None,'next':None,'seasons':[],'season':None,'kind':'none'}
+    if not row:return result
+    result['current']=next((i for i in query(db,row['parent_id'] if row['kind']=='Episode' else None)['items'] if i.get('Path')==path),None)
+    if row['kind']=='Episode':
+        items=query(db,row['parent_id'])['items']
+        ordered=sorted((i for i in items if i.get('Type')=='Episode'),key=lambda i:(i.get('ParentIndexNumber') or 0,i.get('IndexNumber') or 0,i.get('Path','')))
+        result.update(kind='episodes',season=row['season'])
+    elif row['kind']=='Movie':
+        collections=db.execute('SELECT collection_id FROM collection_members WHERE path=? ORDER BY collection_id',(path,)).fetchall()
+        if collections:
+            ordered=[i for i in query(db,collections[0][0])['items'] if i.get('Type')=='Movie']
+            result['kind']='collection'
+        else:
+            all_items=query(db)['items'];current=next((i for i in all_items if i.get('Path')==path),{})
+            genres=set(current.get('Genres',[]))
+            movies=[i for i in all_items if i.get('Type')=='Movie' and i.get('MediaCategory')!='MusicVideo' and i.get('Path')!=path and not i.get('Unavailable') and Path(i.get('Path','')).is_file()]
+            movies.sort(key=lambda i:(-len(genres.intersection(i.get('Genres',[]))),-float(i.get('CommunityRating') or 0),i.get('Name','')))
+            result.update(kind='recommended',next=movies[0] if movies else None)
+            return result
+    else:return result
+    available=lambda i:not i.get('Unavailable') and Path(i.get('Path','')).is_file()
+    index=next((n for n,i in enumerate(ordered) if i.get('Path')==path),None)
+    if index is not None:
+        result['previous']=next((i for i in reversed(ordered[:index]) if available(i)),None)
+        result['next']=next((i for i in ordered[index+1:] if available(i)),None)
+    if result['kind']=='episodes':
+        seasons={}
+        for i in ordered:
+            number=i.get('ParentIndexNumber')
+            if number is not None and available(i):seasons.setdefault(number,i)
+        result['seasons']=[{'number':n,'item':i} for n,i in sorted(seasons.items())]
+    return result
+
 def main():
     db = connect()
     mode = sys.argv[1] if len(sys.argv)>1 else 'query'
     if mode == 'query': result = query(db, sys.argv[2] if len(sys.argv)>2 else None)
+    elif mode == 'playback-navigation': result = playback_navigation(db,sys.argv[2])
+    elif mode == 'next-episode': result = {'item': next_episode(db, sys.argv[2])}
     elif mode == 'folders': result = {'folders':folders(db)}
     elif mode == 'add':
         path = os.path.abspath(os.path.expanduser(sys.argv[2]))
@@ -360,6 +436,9 @@ def main():
     elif mode.startswith('subtitles-'): result = subtitle_command(mode)
     elif mode.startswith('metadata-'): result = metadata_command(db, mode, sys.argv[2:])
     else: raise ValueError('Operación desconocida')
+    if mode in ('scan','auto-tick') or mode.startswith('metadata-'):
+        try: prepare_catalog_thumbnails(db)
+        except Exception as error: print('Preparación de miniaturas: '+str(error), file=sys.stderr)
     print(json.dumps(result,ensure_ascii=False))
 
 if __name__ == '__main__':

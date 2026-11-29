@@ -65,6 +65,22 @@ fn inventory(body: &gtk::Box, value: &Value) {
     }
 }
 
+fn search_title(item: &Item) -> String {
+    if item.kind == "Episode" {
+        if let (Some(season), Some(episode)) = (item.parent_index_number, item.index_number)
+            && !item.series_name.trim().is_empty()
+        {
+            return format!("{} T{season:02}E{episode:02}", item.series_name.trim());
+        }
+        return item.title();
+    }
+    if item.english_title.is_empty() {
+        item.name.clone()
+    } else {
+        item.english_title.clone()
+    }
+}
+
 pub fn show(parent: &impl IsA<gtk::Widget>, item: &Item, changed: Rc<dyn Fn()>) {
     let dialog = adw::Dialog::builder()
         .title(crate::i18n::text("Administrar subtítulos"))
@@ -78,7 +94,7 @@ pub fn show(parent: &impl IsA<gtk::Widget>, item: &Item, changed: Rc<dyn Fn()>) 
     body.set_margin_bottom(20);
     body.set_margin_start(24);
     body.set_margin_end(24);
-    body.append(&label(&item.name));
+    body.append(&label(&search_title(item)));
     let heading = label("Mis subtítulos");
     heading.add_css_class("title-3");
     body.append(&heading);
@@ -90,11 +106,7 @@ pub fn show(parent: &impl IsA<gtk::Widget>, item: &Item, changed: Rc<dyn Fn()>) 
     body.append(&heading);
     let query = gtk::Entry::builder()
         .hexpand(true)
-        .text(if item.english_title.is_empty() {
-            &item.name
-        } else {
-            &item.english_title
-        })
+        .text(search_title(item))
         .build();
     query.set_placeholder_text(Some(&crate::i18n::text("Título o nombre de la versión")));
     body.append(&query);
@@ -373,6 +385,19 @@ pub fn show(parent: &impl IsA<gtk::Widget>, item: &Item, changed: Rc<dyn Fn()>) 
                                                                             .unwrap_or(""),
                                                                     ),
                                                                 );
+                                                                if let Some(remaining) =
+                                                                    value["remaining_downloads"]
+                                                                        .as_u64()
+                                                                {
+                                                                    status.set_text(&format!(
+                                                                        "{}\n{}: {}",
+                                                                        status.text(),
+                                                                        crate::i18n::text(
+                                                                            "Descargas restantes"
+                                                                        ),
+                                                                        remaining
+                                                                    ));
+                                                                }
                                                             }
                                                             Err(error) => status.set_text(
                                                                 &crate::i18n::text(&error),
@@ -404,5 +429,42 @@ pub fn show(parent: &impl IsA<gtk::Widget>, item: &Item, changed: Rc<dyn Fn()>) 
     dialog.present(Some(parent));
     if std::env::var_os("PROJEKTOR_SUBTITLES_SEARCH_PREVIEW").is_some() {
         search.emit_clicked();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn episode_search_uses_series_and_padded_numbers() {
+        let mut item = Item {
+            kind: "Episode".into(),
+            series_name: "Colony".into(),
+            name: "Episodio 4".into(),
+            english_title: "Episode 4".into(),
+            parent_index_number: Some(1),
+            index_number: Some(4),
+            ..Default::default()
+        };
+        assert_eq!(search_title(&item), "Colony T01E04");
+        item.series_name = "Stargate SG-1".into();
+        item.parent_index_number = Some(10);
+        item.index_number = Some(20);
+        assert_eq!(search_title(&item), "Stargate SG-1 T10E20");
+        item.parent_index_number = Some(0);
+        item.index_number = Some(1);
+        assert_eq!(search_title(&item), "Stargate SG-1 T00E01");
+    }
+
+    #[test]
+    fn movie_search_keeps_its_title() {
+        let item = Item {
+            kind: "Movie".into(),
+            name: "Regreso al futuro".into(),
+            english_title: "Back to the Future".into(),
+            ..Default::default()
+        };
+        assert_eq!(search_title(&item), "Back to the Future");
     }
 }
