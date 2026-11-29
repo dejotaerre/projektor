@@ -1,6 +1,6 @@
 # Projektor
 
-**Biblioteca de mídia local, reprodutor nativo para Linux e transmissão para Google Cast. Sem precisar do Jellyfin.**
+**Seus filmes, séries e músicas em um só lugar. Assista e ouça no Linux ou transmita para TVs e TV boxes compatíveis.**
 
 [English](../README.md) · [Español](README.es.md)
 
@@ -76,7 +76,7 @@ Mantenha a pasta baixada para futuras compilações. As chaves de API são inser
 4. Execute a verificação das bibliotecas para a primeira carga; depois o serviço detecta novos vídeos mesmo com a janela fechada. Quando terminar, feche Configurações e abra um filme.
 5. Para transmitir, use o ícone de transmissão e escolha um receptor compatível conectado à mesma rede.
 
-A biblioteca começa vazia. Filmes, capas, credenciais e histórico não são incluídos. As capturas mostram uma biblioteca de desenvolvimento. Coleções existentes podem ser exibidas, mas esta versão não tem um assistente de migração do Jellyfin nem cria automaticamente sagas em uma biblioteca nova.
+A biblioteca começa vazia. Filmes, capas, credenciais e histórico não são incluídos. As capturas mostram uma biblioteca de desenvolvimento.
 
 ![Configurações](images/settings.png)
 

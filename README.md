@@ -1,6 +1,6 @@
 # Projektor
 
-**Your local media library, a native Linux player, and Google Cast — without a Jellyfin server.**
+**Your movies, series and music in one place. Enjoy them on Linux or stream to compatible TVs and TV boxes.**
 
 Rust · GTK4 / libadwaita · libmpv · SQLite
 
@@ -99,7 +99,7 @@ cargo run --locked --release
 4. Click **Scan libraries**. When finished, close Settings and open a title to play it.
 5. To cast, use the Cast icon and select a compatible receiver on the same network.
 
-The public app starts with an empty catalog. Screenshots show a development library; movies, artwork databases, user history, API keys and collections are **not bundled**. Existing collection membership can be displayed, but this preview does not include a Jellyfin migration wizard or automatic saga construction for a fresh catalog.
+The public app starts with an empty catalog. Screenshots show a development library; movies, artwork databases, user history, API keys and collections are **not bundled**.
 
 ![Settings with language and accent choices](docs/images/settings.png)
 
@@ -131,7 +131,7 @@ Each download uses the provider's quota and saves a separate subtitle file besid
 
 ## Casting and background playback
 
-The PC serves a temporary HTTP media URL on the local network (TCP **8765**). The Chromecast fetches video from the PC; this is not desktop mirroring and does not use Jellyfin. Compatible files are served directly; other supported files are converted by FFmpeg for the receiver. Text subtitles are converted to WebVTT; image subtitles and ASS styling are not supported by this Cast path.
+The PC serves a temporary HTTP media URL on the local network (TCP **8765**). The Chromecast fetches video from the PC; this is not desktop mirroring. Compatible files are served directly; other supported files are converted by FFmpeg for the receiver. Text subtitles are converted to WebVTT; image subtitles and ASS styling are not supported by this Cast path.
 
 Closing the window keeps the Cast service alive. Reopen Projektor and use the Cast control to reconnect. **The PC must stay awake and the media share must remain accessible. Logging out or shutting down can stop playback.** Discovery uses the local network; guest Wi-Fi, client isolation or firewalls may prevent it. Not every TV box is a Google Cast receiver.
 
