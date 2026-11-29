@@ -264,8 +264,10 @@ fn load_artwork(
         && bytes.len() >= 16
     {
         let values: Vec<i32> = bytes[..16]
-            .chunks_exact(4)
-            .map(|b| i32::from_le_bytes(b.try_into().unwrap()))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| i32::from_le_bytes(*b))
             .collect();
         let (w, h, stride, channels) = (values[0], values[1], values[2], values[3]);
         if w > 0
