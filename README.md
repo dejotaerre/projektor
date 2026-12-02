@@ -1,6 +1,6 @@
 # Projektor
 
-**Your movies, series and music in one place. Enjoy them on Linux or stream to compatible TVs and TV boxes.**
+**Your movies, series and music videos in one place. Enjoy them on Linux or stream to compatible TVs and TV boxes.**
 
 Rust · GTK4 / libadwaita · libmpv · SQLite
 
@@ -27,7 +27,7 @@ The services have their own terms, quotas and availability. Creating a key does 
 
 ## What you can do
 
-- Browse movies, series, music videos, music, favorites and existing collections.
+- Browse movies, series, music videos, favorites and sagas. Audio-only music is currently hidden from the main menu and title search; existing library records are preserved.
 - Scan local folders and mounted NAS shares into your own SQLite catalog. A background scanner periodically detects new videos after file copying stabilizes, even with the window closed.
 - Identify new movies and series with TMDB; correct an incorrect identification manually.
 - Use Spanish, English or Brazilian Portuguese UI. Metadata downloads prioritize the chosen UI language and fill missing fields from English. Previously imported metadata is preserved.
@@ -114,10 +114,39 @@ The public app starts with an empty catalog. Screenshots show a development libr
 | Mute | M |
 | Cycle audio / subtitles | A / S |
 | Back to library | Escape |
+| Next / previous title | N / P |
+| Seek to 0–90% | Numeric keypad 0–9 (Num Lock on) |
+| Subtitle delay | Z / X: 0.1 s; Shift + Z / X: 1 s |
+| Raise / lower subtitles | Ctrl + Up / Down |
+| Cycle aspect ratio | V / Shift + V |
+| Save a frame | F12 |
+| Playback statistics | Ctrl + I |
+| Help over the video | F1 / ?; close with Esc, F1, ? or × |
 
 During playback, move the pointer to reveal the controls and use the **Cast icon at the top, beside Settings**. It opens the device picker with the current position and compatible audio/subtitle tracks selected. Local playback pauses once the receiver confirms playback; cancelling the picker leaves local playback running. An existing Cast session opens its controls instead.
 
-Controls disappear after inactivity; the OSD shows playback changes. The language setting applies to open windows when you save, without restarting playback.
+Controls stay visible in normal or maximized windows and hide after inactivity only in full screen; the OSD shows playback changes. The language setting applies to open windows when you save, without restarting playback.
+
+### Overlays and live transparency
+
+Help appears directly over the video. **Ctrl+I** toggles a compact statistics panel with graphical meters; drag its heading to move it and keep that position for future sessions. Settings opened during playback can also be translucent; settings opened from the library remain opaque.
+
+In **Settings → General → Appearance**, help, statistics and playback settings each have an independent background transparency control. Changes preview immediately; **Save and apply** keeps them, while closing without saving restores the saved values. Text and controls stay opaque.
+
+The following screenshots use a generated test video:
+
+![Keyboard help over the video](docs/images/player-help.png)
+![Compact playback statistics](docs/images/player-statistics.png)
+
+### What plays next
+
+Local playback follows episodes across seasons and movies within a saga. After the final movie of a saga, it can select a recommendation from your library. The next-title card shows artwork and a **cancelable countdown**, **10 seconds by default**, configurable from **Settings → General** (1–120 seconds).
+
+Use the **clock icon** to mark where end credits start for the current title, or remove that mark. Local playback and Cast use the mark to start the countdown. Without a mark, they wait until playback ends. Cast's countdown and Cancel button are shown in Projektor's transmission controls, not as an overlay on the TV.
+
+### Edit the current external subtitle
+
+The subtitle icon beside the clock opens the selected external subtitle in your editor. The default is **Gaupol**, configurable in **Settings → Subtitles → External editor**. On Arch/CachyOS, install it with `sudo pacman -S gaupol`, or select another installed editor. Projektor reloads a changed external subtitle during local playback after the save stabilizes. Embedded subtitles must first be extracted to an external file; this button does not edit an MKV in place.
 
 ## Title menu and alternative subtitles
 
@@ -195,3 +224,9 @@ Projektor can show TMDB, IMDb (out of 10) and Rotten Tomatoes critics scores (pe
 4. Select **Complete ratings** for your existing library. Each click handles up to 100 titles with IMDb IDs; repeat for larger libraries. Results are cached for 30 days. Newly identified titles query OMDb automatically when configured.
 
 Coverage varies: a missing score is omitted, not shown as zero. OMDb content is licensed CC BY-NC 4.0; the app code’s MIT license does not relicense provider data.
+
+### Optional MKV container information (Ctrl+I)
+
+While playing a local `.mkv` file, press **Ctrl+I** to open playback statistics, then choose **MKV · mkvinfo**. The report opens in a scrollable, selectable text view, so you can copy its contents. Reading runs in the background and does not pause playback.
+
+Install **MKVToolNix** to enable this feature (`mkvinfo` must be in your PATH). On Arch Linux / CachyOS: `sudo pacman -S mkvtoolnix-cli`. If it is not installed, or the current video is not MKV, this option is hidden; playback still works normally. No API key is needed. The report is the normal `mkvinfo` output: container headers, tracks, chapters and tags present before the media clusters. It does not perform an exhaustive per-frame scan of the entire movie. The report uses the tool's English field names.

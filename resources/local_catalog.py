@@ -371,6 +371,39 @@ def next_episode(db, path):
     items = {i['Path']: i for i in query(db, current['parent_id'])['items'] if i.get('Path') and not i.get('Unavailable')}
     return next((items[p] for p in paths if p in items and Path(p).is_file()), None)
 
+def next_autoplay(db, path):
+    row = db.execute('SELECT kind FROM media WHERE path=?', (path,)).fetchone()
+    if not row:
+        return None
+    if row['kind'] == 'Episode':
+        return next_episode(db, path)
+    if row['kind'] != 'Movie':
+        return None
+    navigation = playback_navigation(db, path)
+    if (navigation.get('current') or {}).get('MediaCategory') == 'MusicVideo':
+        return None
+    if navigation['kind'] == 'collection':
+        if navigation['next']:
+            return navigation['next']
+        # Evita volver a una película de la saga que acaba de terminar.
+        excluded = {r['path'] for r in db.execute(
+            'SELECT path FROM collection_members WHERE collection_id IN '
+            '(SELECT collection_id FROM collection_members WHERE path=?)', (path,))}
+        return recommended_movie(db, path, excluded)
+    return None
+
+def recommended_movie(db, path, excluded=()):
+    all_items = query(db)['items']
+    current = next((i for i in all_items if i.get('Path') == path), {})
+    genres = set(current.get('Genres', []))
+    movies = [i for i in all_items if i.get('Type') == 'Movie'
+              and i.get('MediaCategory') != 'MusicVideo'
+              and i.get('Path') != path and i.get('Path') not in excluded
+              and not i.get('Unavailable') and Path(i.get('Path', '')).is_file()]
+    movies.sort(key=lambda i: (-len(genres.intersection(i.get('Genres', []))),
+                              -float(i.get('CommunityRating') or 0), i.get('Name', '')))
+    return movies[0] if movies else None
+
 def playback_navigation(db, path):
     row=db.execute('SELECT * FROM media WHERE path=?',(path,)).fetchone()
     result={'previous':None,'next':None,'seasons':[],'season':None,'kind':'none'}
@@ -386,11 +419,7 @@ def playback_navigation(db, path):
             ordered=[i for i in query(db,collections[0][0])['items'] if i.get('Type')=='Movie']
             result['kind']='collection'
         else:
-            all_items=query(db)['items'];current=next((i for i in all_items if i.get('Path')==path),{})
-            genres=set(current.get('Genres',[]))
-            movies=[i for i in all_items if i.get('Type')=='Movie' and i.get('MediaCategory')!='MusicVideo' and i.get('Path')!=path and not i.get('Unavailable') and Path(i.get('Path','')).is_file()]
-            movies.sort(key=lambda i:(-len(genres.intersection(i.get('Genres',[]))),-float(i.get('CommunityRating') or 0),i.get('Name','')))
-            result.update(kind='recommended',next=movies[0] if movies else None)
+            result.update(kind='recommended',next=recommended_movie(db,path))
             return result
     else:return result
     available=lambda i:not i.get('Unavailable') and Path(i.get('Path','')).is_file()
@@ -412,6 +441,7 @@ def main():
     if mode == 'query': result = query(db, sys.argv[2] if len(sys.argv)>2 else None)
     elif mode == 'playback-navigation': result = playback_navigation(db,sys.argv[2])
     elif mode == 'next-episode': result = {'item': next_episode(db, sys.argv[2])}
+    elif mode == 'next-autoplay': result = {'item': next_autoplay(db, sys.argv[2])}
     elif mode == 'folders': result = {'folders':folders(db)}
     elif mode == 'add':
         path = os.path.abspath(os.path.expanduser(sys.argv[2]))

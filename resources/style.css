@@ -130,10 +130,28 @@ popover.title-menu {
 .detail-heading-panel { background: rgba(20,22,25,0.72); padding: 24px; border-radius: 12px; }
 .detail-information { background: rgba(9,9,11,0.35); padding: 0 20px 24px; border-radius: 12px; }
 .detail-information .synopsis { font-size: 16px; }
-.timeline-preview > contents { background: rgba(15,16,20,0.96); color: white; padding: 8px; border-radius: 10px; box-shadow: 0 4px 16px rgba(0,0,0,0.55); }
+.timeline-preview { background: rgba(15,16,20,0.96); color: white; padding: 8px; border-radius: 10px; box-shadow: 0 4px 16px rgba(0,0,0,0.55); }
 
 .detail-heading-panel .detail-title { font-size: 44px; }
 
 .next-episode-panel { background: alpha(#151820, 0.97); border: 1px solid alpha(white, 0.18); border-radius: 18px; padding: 26px; box-shadow: 0 8px 28px alpha(black, 0.45); }
 
 .player-controls > scale { padding: 4px 0; min-height: 16px; }
+
+.playback-statistics { background: rgba(20,22,26,0.55); color: #eeeeee; padding: 10px 14px; border-radius: 8px; }
+
+.playback-statistics .stats-resolution { font-size: 22px; font-weight: bold; }
+.playback-statistics .stats-badge { background: rgba(80,160,220,0.18); color: #a9d8ff; border-radius: 6px; padding: 4px 8px; }
+.playback-statistics .stats-muted { color: #b7bbc5; font-size: 11px; }
+.playback-statistics .stats-value { font-weight: bold; font-size: 13px; }
+.playback-statistics progressbar trough { min-height: 7px; background: rgba(255,255,255,0.12); border-radius: 4px; }
+.playback-statistics progressbar progress { min-height: 7px; border-radius: 4px; }
+.playback-statistics .stats-buffer progress { background: #48b9d7; }
+.playback-statistics .stats-dropped progress { background: #ee8564; }
+
+.next-title-name { font-size: 25px; font-weight: 800; }
+.next-title-art { border-radius: 10px; background: alpha(black, 0.2); }
+
+.player-help { background: rgba(14,16,20,0.55); color: #f5f5f5; border-radius: 16px; padding: 24px 32px; }
+.player-help .help-key { background: rgba(255,255,255,0.10); border-radius: 6px; padding: 4px 8px; font-weight: bold; }
+.player-help flowboxchild { padding: 8px; }

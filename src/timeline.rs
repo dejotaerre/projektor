@@ -329,26 +329,24 @@ fn prepare(
     }
 }
 
-pub fn install(seek: &gtk::Scale, player: &Rc<Player>) {
-    let preview = gtk::Popover::builder()
-        .autohide(false)
-        .has_arrow(false)
-        .position(gtk::PositionType::Top)
-        .build();
+pub fn install(seek: &gtk::Scale, overlay: &gtk::Overlay, player: &Rc<Player>) {
+    // Una capa sin superficie emergente evita robar el puntero a la barra de tiempo.
+    let preview = gtk::Box::new(gtk::Orientation::Vertical, 6);
     preview.add_css_class("timeline-preview");
     preview.set_can_focus(false);
     preview.set_can_target(false);
-    preview.set_parent(seek);
-    let body = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    preview.set_halign(gtk::Align::Start);
+    preview.set_valign(gtk::Align::End);
+    preview.set_visible(false);
     let picture = gtk::Picture::new();
     picture.set_size_request(320, 180);
     picture.set_content_fit(gtk::ContentFit::Contain);
     picture.set_visible(false);
     let time = gtk::Label::new(None);
     time.add_css_class("heading");
-    body.append(&picture);
-    body.append(&time);
-    preview.set_child(Some(&body));
+    preview.append(&picture);
+    preview.append(&time);
+    overlay.add_overlay(&preview);
     let textures = Rc::new(RefCell::new(BTreeMap::<u64, gdk::Texture>::new()));
     let active = Rc::new(RefCell::new(None::<u64>));
     let epoch = Arc::new(AtomicU64::new(0));
@@ -387,7 +385,10 @@ pub fn install(seek: &gtk::Scale, player: &Rc<Player>) {
         }
     ));
     let motion = gtk::EventControllerMotion::new();
+    motion.set_propagation_phase(gtk::PropagationPhase::Capture);
     motion.connect_motion(glib::clone!(
+        #[weak]
+        overlay,
         #[weak]
         seek,
         #[weak]
@@ -400,19 +401,39 @@ pub fn install(seek: &gtk::Scale, player: &Rc<Player>) {
         hover,
         #[strong]
         show,
-        move |_, x, _| {
+        move |_, x, y| {
+            let Some(bounds) = seek.compute_bounds(&overlay).filter(|_| seek.is_mapped()) else {
+                preview.set_visible(false);
+                active.borrow_mut().take();
+                return;
+            };
+            let near = x >= f64::from(bounds.x())
+                && x <= f64::from(bounds.x() + bounds.width())
+                && y >= f64::from(bounds.y()) - 8.0
+                && y <= f64::from(bounds.y() + bounds.height()) + 4.0;
+            if !near {
+                preview.set_visible(false);
+                active.borrow_mut().take();
+                return;
+            }
+            let local_x = x - f64::from(bounds.x());
             let state = player.state();
             if state.duration <= 0.0 || state.path.is_empty() || state.idle {
                 return;
             }
             let rect = seek.range_rect();
-            let fraction = ((x - rect.x() as f64) / rect.width().max(1) as f64).clamp(0.0, 1.0);
+            let fraction =
+                ((local_x - rect.x() as f64) / rect.width().max(1) as f64).clamp(0.0, 1.0);
             let second = (fraction * state.duration).min((state.duration - 0.1).max(0.0)) as u64;
             hover.store(second, Ordering::Relaxed);
             *active.borrow_mut() = Some(second);
             show(second);
-            preview.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, 0, 1, 1)));
-            preview.popup();
+            let width = preview.width().max(336);
+            preview.set_margin_start(
+                (x as i32 - width / 2).clamp(0, (overlay.width() - width).max(0)),
+            );
+            preview.set_margin_bottom((overlay.height() - bounds.y() as i32 + 12).max(0));
+            preview.set_visible(true);
         }
     ));
     motion.connect_leave(glib::clone!(
@@ -421,15 +442,15 @@ pub fn install(seek: &gtk::Scale, player: &Rc<Player>) {
         #[strong]
         active,
         move |_| {
-            preview.popdown();
+            preview.set_visible(false);
             active.borrow_mut().take();
         }
     ));
-    seek.add_controller(motion);
+    overlay.add_controller(motion);
     seek.connect_unrealize(glib::clone!(
         #[weak]
         preview,
-        move |_| preview.popdown()
+        move |_| preview.set_visible(false)
     ));
     seek.connect_destroy(glib::clone!(
         #[weak]
@@ -438,7 +459,7 @@ pub fn install(seek: &gtk::Scale, player: &Rc<Player>) {
         epoch,
         move |_| {
             epoch.fetch_add(1, Ordering::Relaxed);
-            preview.unparent();
+            preview.set_visible(false);
         }
     ));
     let mut current = String::new();
@@ -463,7 +484,7 @@ pub fn install(seek: &gtk::Scale, player: &Rc<Player>) {
                     textures.borrow_mut().clear();
                     picture.set_paintable(None::<&gdk::Texture>);
                     picture.set_visible(false);
-                    preview.popdown();
+                    preview.set_visible(false);
                     active.borrow_mut().take();
                 }
                 if current != state.path && state.loaded && !state.idle && state.duration > 0.0 {
@@ -473,7 +494,7 @@ pub fn install(seek: &gtk::Scale, player: &Rc<Player>) {
                     picture.set_paintable(None::<&gdk::Texture>);
                     picture.set_visible(false);
                     active.borrow_mut().take();
-                    preview.popdown();
+                    preview.set_visible(false);
                     hover.store(state.position as u64, Ordering::Relaxed);
                     let _ = tx.send(Job {
                         generation,
@@ -482,7 +503,7 @@ pub fn install(seek: &gtk::Scale, player: &Rc<Player>) {
                     });
                 }
                 if !seek.is_mapped() {
-                    preview.popdown();
+                    preview.set_visible(false);
                     active.borrow_mut().take();
                 }
                 let mut changed = false;

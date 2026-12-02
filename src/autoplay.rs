@@ -24,7 +24,7 @@ fn seconds_left(deadline: Instant, now: Instant) -> u64 {
 }
 
 pub fn install(
-    overlay: &gtk::Overlay,
+    ui: (&gtk::Overlay, &gtk::Box),
     views: &gtk::Stack,
     player: &Rc<Player>,
     progress: Rc<RefCell<Progress>>,
@@ -32,6 +32,8 @@ pub fn install(
     start: Start,
     leave: Rc<dyn Fn()>,
 ) {
+    let (overlay, row) = ui;
+    let credits = crate::credits::install(row, player);
     let panel = gtk::Box::new(gtk::Orientation::Vertical, 14);
     panel.add_css_class("next-episode-panel");
     panel.set_halign(gtk::Align::End);
@@ -39,17 +41,37 @@ pub fn install(
     panel.set_margin_end(28);
     panel.set_margin_start(28);
     let heading = gtk::Label::new(Some(&crate::i18n::text("A continuación")));
-    heading.add_css_class("title-3");
+    heading.add_css_class("dim-label");
     heading.set_xalign(0.0);
     let title = gtk::Label::new(None);
     title.set_wrap(true);
-    title.set_max_width_chars(38);
+    title.set_max_width_chars(28);
+    title.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+    title.add_css_class("next-title-name");
     title.set_xalign(0.0);
     let countdown = gtk::Label::new(None);
     countdown.set_xalign(0.0);
     countdown.add_css_class("title-2");
     let cancel = gtk::Button::with_label(&crate::i18n::text("Cancelar"));
     panel.append(&heading);
+    let preview = gtk::Picture::builder()
+        .can_shrink(true)
+        .content_fit(gtk::ContentFit::Contain)
+        .build();
+    let frame = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .vscrollbar_policy(gtk::PolicyType::Never)
+        .min_content_width(320)
+        .max_content_width(320)
+        .min_content_height(180)
+        .max_content_height(180)
+        .propagate_natural_width(false)
+        .propagate_natural_height(false)
+        .child(&preview)
+        .build();
+    frame.set_size_request(320, 180);
+    frame.add_css_class("next-title-art");
+    panel.append(&frame);
     panel.append(&title);
     panel.append(&countdown);
     panel.append(&cancel);
@@ -74,14 +96,28 @@ pub fn install(
             glib::ControlFlow::Break,
             move || {
                 let state = player.state();
+                let reached = state.eof || credits.borrow().reached(&state.path, state.position);
+                if cancelled.get()
+                    && handled == Some((epoch.get(), state.load_generation))
+                    && state.eof
+                    && views.visible_child_name().as_deref() == Some("player")
+                {
+                    pending = None;
+                    panel.set_visible(false);
+                    leave();
+                    return glib::ControlFlow::Continue;
+                }
                 if let Some(next) = pending.as_ref() {
                     let valid = next.key == (epoch.get(), state.load_generation)
                         && next.path == state.path
-                        && state.eof
+                        && reached
                         && state.error.is_empty()
                         && views.visible_child_name().as_deref() == Some("player");
                     if !valid || cancelled.get() {
-                        let go_back = valid && cancelled.get();
+                        let go_back = valid && cancelled.get() && state.eof;
+                        if !valid {
+                            handled = None;
+                        }
                         pending = None;
                         panel.set_visible(false);
                         if go_back {
@@ -104,14 +140,19 @@ pub fn install(
                     }
                     return glib::ControlFlow::Continue;
                 }
-                while let Ok((request_epoch, generation, path, result)) = receive.try_recv() {
+                while let Ok((request_epoch, generation, path, result, artwork)) =
+                    receive.try_recv()
+                {
                     // Ignora respuestas si el usuario cambió de título o volvió a la biblioteca.
                     if epoch.get() != request_epoch
                         || state.load_generation != generation
                         || state.path != path
-                        || !state.eof
+                        || !reached
                         || views.visible_child_name().as_deref() != Some("player")
                     {
+                        if handled == Some((request_epoch, generation)) {
+                            handled = None;
+                        }
                         continue;
                     }
                     match result {
@@ -130,16 +171,23 @@ pub fn install(
                                     _ => item.title(),
                                 };
                                 title.set_text(&name);
+                                let artwork: Option<crate::library::DecodedImage> = artwork;
+                                preview.set_paintable(
+                                    artwork.as_ref().map(|image| image.texture()).as_ref(),
+                                );
+                                frame.set_visible(artwork.is_some());
+                                let delay = crate::settings::Settings::load().autoplay_seconds;
                                 countdown.set_text(
                                     &crate::i18n::text("Se reproducirá en {seconds}…")
-                                        .replace("{seconds}", "5"),
+                                        .replace("{seconds}", &delay.to_string()),
                                 );
                                 cancelled.set(false);
                                 pending = Some(Pending {
                                     key: (request_epoch, generation),
                                     path,
                                     item,
-                                    deadline: Instant::now() + Duration::from_secs(5),
+                                    deadline: Instant::now()
+                                        + Duration::from_secs(u64::from(delay)),
                                 });
                                 panel.set_visible(true);
                                 cancel.grab_focus();
@@ -147,32 +195,46 @@ pub fn install(
                                 leave();
                             }
                         }
-                        Ok(None) => leave(),
+                        Ok(None) => {
+                            cancelled.set(true);
+                            if state.eof {
+                                leave();
+                            }
+                        }
                         Err(error) => {
-                            eprintln!("No se pudo buscar el siguiente episodio: {error}");
-                            leave();
+                            cancelled.set(true);
+                            eprintln!("No se pudo buscar el siguiente título: {error}");
+                            if state.eof {
+                                leave();
+                            }
                         }
                     }
                     return glib::ControlFlow::Continue;
                 }
                 let key = (epoch.get(), state.load_generation);
-                if state.eof
+                if reached
                     && !state.path.is_empty()
                     && state.error.is_empty()
                     && views.visible_child_name().as_deref() == Some("player")
                     && handled != Some(key)
                 {
                     handled = Some(key);
+                    cancelled.set(false);
                     progress.borrow_mut().checkpoint(&state);
                     let send = send.clone();
                     std::thread::spawn(move || {
                         let result =
-                            crate::catalog::run(&["next-episode".into(), state.path.clone()])
+                            crate::catalog::run(&["next-autoplay".into(), state.path.clone()])
                                 .and_then(|value| {
                                     serde_json::from_value::<Option<Item>>(value["item"].clone())
                                         .map_err(|e| e.to_string())
                                 });
-                        let _ = send.send((key.0, key.1, state.path, result));
+                        let artwork = result
+                            .as_ref()
+                            .ok()
+                            .and_then(|item| item.as_ref())
+                            .and_then(crate::library::next_title_art);
+                        let _ = send.send((key.0, key.1, state.path, result, artwork));
                     });
                 }
                 glib::ControlFlow::Continue

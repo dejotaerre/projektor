@@ -81,6 +81,15 @@ fn search_title(item: &Item) -> String {
     }
 }
 
+fn search_query(item: &Item) -> String {
+    std::path::Path::new(&item.path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| !name.trim().is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| search_title(item))
+}
+
 pub fn show(parent: &impl IsA<gtk::Widget>, item: &Item, changed: Rc<dyn Fn()>) {
     let dialog = adw::Dialog::builder()
         .title(crate::i18n::text("Administrar subtítulos"))
@@ -106,7 +115,7 @@ pub fn show(parent: &impl IsA<gtk::Widget>, item: &Item, changed: Rc<dyn Fn()>) 
     body.append(&heading);
     let query = gtk::Entry::builder()
         .hexpand(true)
-        .text(search_title(item))
+        .text(search_query(item))
         .build();
     query.set_placeholder_text(Some(&crate::i18n::text("Título o nombre de la versión")));
     body.append(&query);
@@ -455,6 +464,30 @@ mod tests {
         item.parent_index_number = Some(0);
         item.index_number = Some(1);
         assert_eq!(search_title(&item), "Stargate SG-1 T00E01");
+    }
+
+    #[test]
+    fn search_preserves_full_release_filename_without_directories() {
+        for (kind, filename) in [
+            ("Episode", "Colony.S01E04.1080p.WEB-DL.DD5.1.H264-GROUP.mkv"),
+            ("Movie", "The Fifth Element (1997) 1080p BluRay HEVC.mkv"),
+        ] {
+            let item = Item {
+                kind: kind.into(),
+                path: format!("/media/videos/{filename}"),
+                name: "Título traducido".into(),
+                ..Default::default()
+            };
+            assert_eq!(search_query(&item), filename);
+        }
+        let item = Item {
+            kind: "Episode".into(),
+            series_name: "Colony".into(),
+            parent_index_number: Some(1),
+            index_number: Some(4),
+            ..Default::default()
+        };
+        assert_eq!(search_query(&item), "Colony T01E04");
     }
 
     #[test]

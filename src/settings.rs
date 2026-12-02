@@ -30,6 +30,7 @@ pub struct TrackChoices {
 #[serde(default)]
 pub struct Settings {
     pub subtitle_font: String,
+    pub subtitle_editor: String,
     pub subtitle_border: f64,
     pub subtitle_shadow: f64,
     pub titles: HashMap<String, Box<Settings>>,
@@ -45,6 +46,10 @@ pub struct Settings {
     pub title_language: u32,
     pub interface_language: u32,
     pub featured_interval: u32,
+    pub autoplay_seconds: u32,
+    pub help_transparency: u32,
+    pub stats_transparency: u32,
+    pub settings_transparency: u32,
     pub audio_delay: f64,
     pub subtitle_delay: f64,
     pub hardware: bool,
@@ -54,6 +59,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             subtitle_font: "sans-serif".into(),
+            subtitle_editor: "gaupol".into(),
             subtitle_border: 1.65,
             subtitle_shadow: 0.0,
             titles: HashMap::new(),
@@ -69,6 +75,10 @@ impl Default for Settings {
             title_language: 0,
             interface_language: 0,
             featured_interval: 20,
+            autoplay_seconds: 10,
+            help_transparency: 45,
+            stats_transparency: 45,
+            settings_transparency: 35,
             audio_delay: 0.0,
             subtitle_delay: 0.0,
             hardware: true,
@@ -78,7 +88,10 @@ impl Default for Settings {
 }
 impl Settings {
     fn valid(&self) -> bool {
-        !self.subtitle_font.is_empty()
+        !self.subtitle_editor.trim().is_empty()
+            && self.subtitle_editor.len() <= 4096
+            && glib::shell_parse_argv(&self.subtitle_editor).is_ok()
+            && !self.subtitle_font.is_empty()
             && self.subtitle_font.len() <= 256
             && !self.subtitle_font.chars().any(char::is_control)
             && (0.0..=6.0).contains(&self.subtitle_border)
@@ -98,6 +111,10 @@ impl Settings {
             && self.title_language < 3
             && self.interface_language < 4
             && (5..=300).contains(&self.featured_interval)
+            && (1..=120).contains(&self.autoplay_seconds)
+            && self.help_transparency <= 100
+            && self.stats_transparency <= 100
+            && self.settings_transparency <= 100
             && (-10.0..=10.0).contains(&self.audio_delay)
             && (-10.0..=10.0).contains(&self.subtitle_delay)
     }
@@ -106,10 +123,15 @@ impl Settings {
             .titles
             .get(path)
             .map_or_else(|| self.clone(), |v| *v.clone());
+        result.subtitle_editor = self.subtitle_editor.clone();
         result.theme = self.theme;
         result.title_language = self.title_language;
         result.interface_language = self.interface_language;
         result.featured_interval = self.featured_interval;
+        result.autoplay_seconds = self.autoplay_seconds;
+        result.help_transparency = self.help_transparency;
+        result.stats_transparency = self.stats_transparency;
+        result.settings_transparency = self.settings_transparency;
         result.volume = self.volume;
         result.hardware = self.hardware;
         result.titles.clear();
@@ -311,7 +333,9 @@ impl Settings {
             "#e50914", "#3584e4", "#c88800", "#2190a4", "#3a944a", "#ed5b00", "#d56199", "#9141ac",
             "#6f8396",
         ][self.theme as usize];
-        css.load_from_string(&format!("@define-color accent_bg_color {accent}; @define-color accent_color {accent}; .nav-tab:checked, .suggested-action, .suggested-action:hover, progressbar progress, scale trough highlight, .player-osd progressbar progress {{ background: {accent}; }} .player-osd image, .brand, .eyebrow {{ color: {accent}; }} .poster-card:hover {{ border-color: {accent}; }}"));
+        let help_alpha = 1.0 - f64::from(self.help_transparency) / 100.0;
+        let stats_alpha = 1.0 - f64::from(self.stats_transparency) / 100.0;
+        css.load_from_string(&format!("@define-color accent_bg_color {accent}; @define-color accent_color {accent}; .nav-tab:checked, .suggested-action, .suggested-action:hover, progressbar progress, scale trough highlight, .player-osd progressbar progress {{ background: {accent}; }} .player-osd image, .brand, .eyebrow {{ color: {accent}; }} .poster-card:hover {{ border-color: {accent}; }} .player-help {{ background: rgba(14,16,20,{help_alpha}); }} .playback-statistics {{ background: rgba(20,22,26,{stats_alpha}); }}"));
     }
 }
 fn spin(
@@ -371,6 +395,7 @@ pub fn present(
     player: &Rc<mpv::Player>,
     css: &gtk::CssProvider,
     current: Option<(String, String)>,
+    playback: bool,
 ) {
     if std::env::var_os("PROJEKTOR_TITLE_TEST").is_some() {
         present_scope(
@@ -380,9 +405,10 @@ pub fn present(
             css,
             Some(("/prueba/pelicula.mkv".into(), "Película de prueba".into())),
             true,
+            playback,
         );
     } else {
-        present_scope(window, saved, player, css, current, false);
+        present_scope(window, saved, player, css, current, false, playback);
     }
 }
 fn present_scope(
@@ -392,6 +418,7 @@ fn present_scope(
     css: &gtk::CssProvider,
     current: Option<(String, String)>,
     local: bool,
+    playback: bool,
 ) {
     let value = if local {
         saved.borrow().for_title(&current.as_ref().unwrap().0)
@@ -403,6 +430,9 @@ fn present_scope(
         .content_width(1040)
         .content_height(900)
         .build();
+    if playback {
+        dialog.add_css_class("playback-settings");
+    }
     let general = adw::PreferencesPage::builder()
         .title(crate::i18n::text("General"))
         .icon_name("preferences-system-symbolic")
@@ -472,7 +502,15 @@ fn present_scope(
             current,
             move |_| {
                 dialog.close();
-                present_scope(&window, &saved, &player, &css, current.clone(), !local);
+                present_scope(
+                    &window,
+                    &saved,
+                    &player,
+                    &css,
+                    current.clone(),
+                    !local,
+                    playback,
+                );
             }
         ));
     }
@@ -511,7 +549,15 @@ fn present_scope(
                             .apply(&player, &css);
                         *saved.borrow_mut() = next;
                         dialog.close();
-                        present_scope(&window, &saved, &player, &css, current.clone(), true);
+                        present_scope(
+                            &window,
+                            &saved,
+                            &player,
+                            &css,
+                            current.clone(),
+                            true,
+                            playback,
+                        );
                     }
                     Err(e) => inherit_status.set_text(&crate::i18n::text(&format!(
                         "No se pudo quitar la excepción: {e}"
@@ -595,6 +641,112 @@ fn present_scope(
     }
     accent_row.add_suffix(&swatches);
     appearance.add(&accent_row);
+    let help_transparency = spin(
+        &appearance,
+        "Transparencia del fondo de la ayuda (%)",
+        f64::from(value.help_transparency),
+        0.0,
+        100.0,
+        5.0,
+    );
+    help_transparency.set_subtitle(&crate::i18n::text(
+        "0 %: opaco. 100 %: transparente. Vista previa inmediata; guardá para conservar el cambio.",
+    ));
+    help_transparency.set_sensitive(!local);
+    let stats_transparency = spin(
+        &appearance,
+        "Transparencia del fondo de estadísticas (Ctrl + I) (%)",
+        f64::from(value.stats_transparency),
+        0.0,
+        100.0,
+        5.0,
+    );
+    stats_transparency.set_subtitle(&crate::i18n::text(
+        "Independiente de la ayuda. Vista previa inmediata; guardá para conservar el cambio.",
+    ));
+    stats_transparency.set_sensitive(!local);
+    let settings_transparency = spin(
+        &appearance,
+        "Transparencia de configuración sobre el video (%)",
+        f64::from(value.settings_transparency),
+        0.0,
+        100.0,
+        5.0,
+    );
+    settings_transparency.set_subtitle(&crate::i18n::text(
+        "Solo durante la reproducción. Vista previa inmediata; guardá para conservar el cambio. En la biblioteca permanece opaca.",
+    ));
+    settings_transparency.set_sensitive(!local);
+    let preview_css = gtk::CssProvider::new();
+    let display = gtk::prelude::WidgetExt::display(window);
+    gtk::style_context_add_provider_for_display(
+        &display,
+        &preview_css,
+        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 2,
+    );
+    let update_preview: Rc<dyn Fn()> = Rc::new(glib::clone!(
+        #[weak]
+        help_transparency,
+        #[weak]
+        stats_transparency,
+        #[weak]
+        settings_transparency,
+        #[strong]
+        preview_css,
+        move || {
+            let help_alpha = 1.0 - help_transparency.value() / 100.0;
+            let stats_alpha = 1.0 - stats_transparency.value() / 100.0;
+            let settings_alpha = 1.0 - settings_transparency.value() / 100.0;
+            preview_css.load_from_string(&format!(
+                ".player-help {{ background: rgba(14,16,20,{help_alpha}); }} .playback-statistics {{ background: rgba(20,22,26,{stats_alpha}); }} .playback-settings sheet {{ background: rgba(14,16,20,{settings_alpha}); color: #f5f5f5; }} .playback-settings headerbar, .playback-settings toolbarview > .top-bar, .playback-settings preferencespage {{ background: transparent; }} .playback-settings list.boxed-list {{ background: rgba(35,39,48,0.35); }} .playback-settings dimming {{ background: transparent; }} .transparency-demo {{ background: linear-gradient(120deg, #385b75, #a17858, #486d5b); border-radius: 10px; padding: 14px; }}"
+            ));
+        }
+    ));
+    for row in [
+        &help_transparency,
+        &stats_transparency,
+        &settings_transparency,
+    ] {
+        row.connect_value_notify(glib::clone!(
+            #[strong]
+            update_preview,
+            move |_| update_preview()
+        ));
+    }
+    update_preview();
+    // Al cerrar, se retira solo la previsualización; queda el CSS de las preferencias guardadas.
+    dialog.connect_closed(move |_| {
+        gtk::style_context_remove_provider_for_display(&display, &preview_css);
+    });
+    let previews = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+    for (class, title, sample) in [
+        ("player-help", "Atajos del reproductor", "Espacio / K"),
+        (
+            "playback-statistics",
+            "Estadísticas de reproducción",
+            "1920 × 1080 · 24 FPS",
+        ),
+    ] {
+        let backdrop = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        backdrop.add_css_class("transparency-demo");
+        backdrop.set_hexpand(true);
+        let sample_panel = gtk::Box::new(gtk::Orientation::Vertical, 8);
+        sample_panel.add_css_class(class);
+        let title = gtk::Label::new(Some(&crate::i18n::text(title)));
+        title.add_css_class("heading");
+        title.set_wrap(true);
+        sample_panel.append(&title);
+        sample_panel.append(&gtk::Label::new(Some(&crate::i18n::text(sample))));
+        if class == "playback-statistics" {
+            let bar = gtk::ProgressBar::new();
+            bar.set_fraction(0.65);
+            sample_panel.append(&bar);
+        }
+        backdrop.append(&sample_panel);
+        previews.append(&backdrop);
+    }
+    appearance.add(&previews);
+
     let interface_language = combo(
         &appearance,
         "Idioma de la interfaz",
@@ -629,6 +781,21 @@ fn present_scope(
         "De 5 segundos a 5 minutos. Se pausa mientras el mouse o el foco están sobre el destacado.",
     ));
 
+    let autoplay_group = group(
+        &general,
+        "Reproducción automática",
+        "Cuenta regresiva antes del siguiente título, en la PC y en Chromecast.",
+    );
+    let autoplay_seconds = spin(
+        &autoplay_group,
+        "Cuenta regresiva (segundos)",
+        f64::from(value.autoplay_seconds),
+        1.0,
+        120.0,
+        1.0,
+    );
+    autoplay_seconds.set_sensitive(!local);
+
     let audio = group(
         &general,
         "Audio",
@@ -643,6 +810,17 @@ fn present_scope(
     );
     appearance.set_sensitive(!local);
     volume.set_sensitive(!local);
+    let editor_group = group(
+        &subtitle_page,
+        "Editor externo",
+        "Programa para editar el archivo de subtítulos seleccionado. Se recarga automáticamente al guardar.",
+    );
+    let subtitle_editor = adw::EntryRow::builder()
+        .title(crate::i18n::text("Comando del editor de subtítulos"))
+        .text(&value.subtitle_editor)
+        .build();
+    editor_group.add(&subtitle_editor);
+    editor_group.set_sensitive(!local);
     let preview_group = group(
         &subtitle_page,
         "Vista previa",
@@ -896,6 +1074,16 @@ fn present_scope(
         #[weak]
         featured_interval,
         #[weak]
+        autoplay_seconds,
+        #[weak]
+        help_transparency,
+        #[weak]
+        stats_transparency,
+        #[weak]
+        settings_transparency,
+        #[weak]
+        subtitle_editor,
+        #[weak]
         audio_delay,
         #[weak]
         subtitle_delay,
@@ -927,6 +1115,11 @@ fn present_scope(
             title_language.set_selected(d.title_language);
             interface_language.set_selected(d.interface_language);
             featured_interval.set_value(f64::from(d.featured_interval));
+            autoplay_seconds.set_value(f64::from(d.autoplay_seconds));
+            help_transparency.set_value(f64::from(d.help_transparency));
+            stats_transparency.set_value(f64::from(d.stats_transparency));
+            settings_transparency.set_value(f64::from(d.settings_transparency));
+            subtitle_editor.set_text(&d.subtitle_editor);
             audio_delay.set_value(d.audio_delay);
             subtitle_delay.set_value(d.subtitle_delay);
             hardware.set_active(d.hardware);
@@ -969,6 +1162,16 @@ fn present_scope(
         #[weak]
         featured_interval,
         #[weak]
+        autoplay_seconds,
+        #[weak]
+        help_transparency,
+        #[weak]
+        stats_transparency,
+        #[weak]
+        settings_transparency,
+        #[weak]
+        subtitle_editor,
+        #[weak]
         audio_delay,
         #[weak]
         subtitle_delay,
@@ -980,6 +1183,7 @@ fn present_scope(
         status,
         move |_| {
             let form = Settings {
+                subtitle_editor: subtitle_editor.text().trim().to_owned(),
                 subtitle_font: font
                     .selected_item()
                     .and_downcast::<gtk::StringObject>()
@@ -1008,6 +1212,10 @@ fn present_scope(
                 title_language: title_language.selected(),
                 interface_language: interface_language.selected(),
                 featured_interval: featured_interval.value() as u32,
+                autoplay_seconds: autoplay_seconds.value() as u32,
+                help_transparency: help_transparency.value() as u32,
+                stats_transparency: stats_transparency.value() as u32,
+                settings_transparency: settings_transparency.value() as u32,
                 audio_delay: audio_delay.value(),
                 subtitle_delay: subtitle_delay.value(),
                 hardware: hardware.is_active(),
@@ -1201,6 +1409,77 @@ fn present_scope(
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn settings_transparency_is_global_and_validated() {
+        let old: super::Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.settings_transparency, 35);
+        let mut settings = super::Settings {
+            settings_transparency: 60,
+            ..Default::default()
+        };
+        settings
+            .titles
+            .insert("movie".into(), Box::new(super::Settings::default()));
+        assert_eq!(settings.for_title("movie").settings_transparency, 60);
+        let restored: super::Settings =
+            serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+        assert_eq!(restored.settings_transparency, 60);
+        for value in [0, 35, 100] {
+            settings.settings_transparency = value;
+            assert!(settings.valid());
+        }
+        settings.settings_transparency = 101;
+        assert!(!settings.valid());
+    }
+
+    #[test]
+    fn statistics_transparency_is_independent_and_persistent() {
+        let old: super::Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.stats_transparency, 45);
+        let mut settings = super::Settings {
+            stats_transparency: 75,
+            help_transparency: 20,
+            ..Default::default()
+        };
+        settings
+            .titles
+            .insert("movie".into(), Box::new(super::Settings::default()));
+        assert_eq!(settings.for_title("movie").stats_transparency, 75);
+        let restored: super::Settings =
+            serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+        assert_eq!(restored.stats_transparency, 75);
+        assert_eq!(restored.help_transparency, 20);
+        for value in [0, 45, 100] {
+            settings.stats_transparency = value;
+            assert!(settings.valid());
+        }
+        settings.stats_transparency = 101;
+        assert!(!settings.valid());
+    }
+
+    #[test]
+    fn help_transparency_defaults_persists_and_is_global() {
+        let old: super::Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.help_transparency, 45);
+        let mut settings = super::Settings {
+            help_transparency: 70,
+            ..Default::default()
+        };
+        settings
+            .titles
+            .insert("movie".into(), Box::new(super::Settings::default()));
+        assert_eq!(settings.for_title("movie").help_transparency, 70);
+        let restored: super::Settings =
+            serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+        assert_eq!(restored.help_transparency, 70);
+        for value in [0, 45, 100] {
+            settings.help_transparency = value;
+            assert!(settings.valid());
+        }
+        settings.help_transparency = 101;
+        assert!(!settings.valid());
+    }
+
     use super::*;
     #[test]
     fn title_profiles_inherit_global_interface_and_do_not_leak() {
@@ -1228,6 +1507,7 @@ mod tests {
     fn remembered_tracks_validate_identity_and_survive_serialization() {
         let mut s = Settings::default();
         let track = mpv::Track {
+            external_filename: String::new(),
             detail: String::new(),
             id: "2".into(),
             label: "2 · spa".into(),
@@ -1239,6 +1519,7 @@ mod tests {
         assert_eq!(choice.resolve(std::slice::from_ref(&track)), Some("2"));
         assert_eq!(
             choice.resolve(&[mpv::Track {
+                external_filename: String::new(),
                 detail: String::new(),
                 id: "2".into(),
                 label: "2 · eng".into()
@@ -1354,5 +1635,24 @@ mod widescreen_position_tests {
         assert_eq!(settings.position_for_aspect("movie", 16.0 / 9.0), 100.0);
         let settings = settings.with_subtitle_elevation("movie", 3.0).unwrap();
         assert_eq!(settings.position_for_aspect("movie", 2.35), 97.0);
+    }
+}
+
+#[cfg(test)]
+mod autoplay_tests {
+    use super::*;
+    #[test]
+    fn delay_defaults_and_roundtrips() {
+        let mut settings: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(settings.autoplay_seconds, 10);
+        settings.autoplay_seconds = 25;
+        let restored: Settings =
+            serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+        assert_eq!(restored.autoplay_seconds, 25);
+        assert!(restored.valid());
+        settings.autoplay_seconds = 0;
+        assert!(!settings.valid());
+        settings.autoplay_seconds = 121;
+        assert!(!settings.valid());
     }
 }

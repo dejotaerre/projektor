@@ -2582,5 +2582,197 @@
   "Captura:": {
     "en": "Screenshot:",
     "pt_BR": "Captura:"
+  },
+  "Mostrar u ocultar estadísticas": {
+    "en": "Toggle playback statistics",
+    "pt_BR": "Mostrar ou ocultar estatísticas"
+  },
+  "Estadísticas de reproducción": {
+    "en": "Playback statistics",
+    "pt_BR": "Estatísticas de reprodução"
+  },
+  "Leyendo estadísticas…": {
+    "en": "Reading statistics…",
+    "pt_BR": "Lendo estatísticas…"
+  },
+  "Resolución de video": {
+    "en": "Video resolution",
+    "pt_BR": "Resolução do vídeo"
+  },
+  "FPS del video": {
+    "en": "Video FPS",
+    "pt_BR": "FPS do vídeo"
+  },
+  "Códec de video": {
+    "en": "Video codec",
+    "pt_BR": "Codec de vídeo"
+  },
+  "Formato de píxel": {
+    "en": "Pixel format",
+    "pt_BR": "Formato de pixel"
+  },
+  "Decodificación por hardware": {
+    "en": "Hardware decoding",
+    "pt_BR": "Decodificação por hardware"
+  },
+  "Fotogramas perdidos": {
+    "en": "Dropped frames",
+    "pt_BR": "Quadros perdidos"
+  },
+  "Códec de audio": {
+    "en": "Audio codec",
+    "pt_BR": "Codec de áudio"
+  },
+  "Canales de audio": {
+    "en": "Audio channels",
+    "pt_BR": "Canais de áudio"
+  },
+  "Frecuencia de audio (Hz)": {
+    "en": "Audio sample rate (Hz)",
+    "pt_BR": "Frequência de áudio (Hz)"
+  },
+  "Búfer disponible (s)": {
+    "en": "Buffered media (s)",
+    "pt_BR": "Buffer disponível (s)"
+  },
+  "Relación de aspecto": {
+    "en": "Aspect ratio",
+    "pt_BR": "Proporção da imagem"
+  },
+  "Búfer disponible": {
+    "en": "Buffered media",
+    "pt_BR": "Buffer disponível"
+  },
+  "Escala: 0–60 s": {
+    "en": "Scale: 0–60 s",
+    "pt_BR": "Escala: 0–60 s"
+  },
+  "Escala: 0–10 fotogramas": {
+    "en": "Scale: 0–10 frames",
+    "pt_BR": "Escala: 0–10 quadros"
+  },
+  "Arrastrá para mover el panel": {
+    "en": "Drag to move the panel",
+    "pt_BR": "Arraste para mover o painel"
+  },
+  "Ir al 0–90 % del video": {
+    "en": "Jump to 0–90% of the video",
+    "pt_BR": "Ir para 0–90% do vídeo"
+  },
+  "Num 0–9 (Bloq Num)": {
+    "en": "Numpad 0–9 (Num Lock)",
+    "pt_BR": "Num 0–9 (Num Lock)"
+  },
+  "Inicio de los créditos": {
+    "en": "Credits start",
+    "pt_BR": "Início dos créditos"
+  },
+  "Los créditos comienzan aquí": {
+    "en": "Credits start here",
+    "pt_BR": "Os créditos começam aqui"
+  },
+  "Quitar marca de créditos": {
+    "en": "Remove credits marker",
+    "pt_BR": "Remover marca dos créditos"
+  },
+  "Sin marca de créditos": {
+    "en": "No credits marker",
+    "pt_BR": "Sem marca dos créditos"
+  },
+  "No se pudo guardar": {
+    "en": "Could not save",
+    "pt_BR": "Não foi possível salvar"
+  },
+  "Reproducción automática": {
+    "en": "Autoplay",
+    "pt_BR": "Reprodução automática"
+  },
+  "Cuenta regresiva (segundos)": {
+    "en": "Countdown (seconds)",
+    "pt_BR": "Contagem regressiva (segundos)"
+  },
+  "Cuenta regresiva antes del siguiente título, en la PC y en Chromecast.": {
+    "en": "Countdown before the next title, on this PC and Chromecast.",
+    "pt_BR": "Contagem regressiva antes do próximo título, no PC e no Chromecast."
+  },
+  "Editor externo": {
+    "en": "External editor",
+    "pt_BR": "Editor externo"
+  },
+  "Programa para editar el archivo de subtítulos seleccionado. Se recarga automáticamente al guardar.": {
+    "en": "Program used to edit the selected subtitle file. It reloads automatically when saved.",
+    "pt_BR": "Programa para editar o arquivo de legendas selecionado. Ele é recarregado automaticamente ao salvar."
+  },
+  "Comando del editor de subtítulos": {
+    "en": "Subtitle editor command",
+    "pt_BR": "Comando do editor de legendas"
+  },
+  "Configurá un editor de subtítulos.": {
+    "en": "Configure a subtitle editor.",
+    "pt_BR": "Configure um editor de legendas."
+  },
+  "Editar subtítulos": {
+    "en": "Edit subtitles",
+    "pt_BR": "Editar legendas"
+  },
+  "Editar los subtítulos en uso": {
+    "en": "Edit current subtitles",
+    "pt_BR": "Editar as legendas em uso"
+  },
+  "Seleccioná una pista de subtítulos primero.": {
+    "en": "Select a subtitle track first.",
+    "pt_BR": "Selecione uma faixa de legendas primeiro."
+  },
+  "Esta pista está integrada en el video. Para editarla, primero necesitás un archivo de subtítulos externo.": {
+    "en": "This track is embedded in the video. Editing requires an external subtitle file.",
+    "pt_BR": "Esta faixa está integrada ao vídeo. Para editá-la, é necessário um arquivo de legendas externo."
+  },
+  "El archivo de subtítulos no está disponible.": {
+    "en": "The subtitle file is unavailable.",
+    "pt_BR": "O arquivo de legendas não está disponível."
+  },
+  "No se pudo abrir el editor. Revisá el comando en Configuración → Subtítulos.": {
+    "en": "Could not open the editor. Check the command in Settings → Subtitles.",
+    "pt_BR": "Não foi possível abrir o editor. Verifique o comando em Configurações → Legendas."
+  },
+  "Subtítulos recargados. Editar los subtítulos en uso": {
+    "en": "Subtitles reloaded. Edit current subtitles",
+    "pt_BR": "Legendas recarregadas. Editar as legendas em uso"
+  },
+  "Leyendo información MKV…": {
+    "en": "Reading MKV information…",
+    "pt_BR": "Lendo informações do MKV…"
+  },
+  "Transparencia del fondo de la ayuda (%)": {
+    "en": "Help background transparency (%)",
+    "pt_BR": "Transparência do fundo da ajuda (%)"
+  },
+  "0 %: opaco. 100 %: transparente. Solo cambia el fondo; los atajos permanecen legibles. Se aplica al guardar.": {
+    "en": "0%: opaque. 100%: transparent. Only the background changes; shortcuts remain readable. Applied when saved.",
+    "pt_BR": "0%: opaco. 100%: transparente. Só muda o fundo; os atalhos continuam legíveis. Aplicado ao salvar."
+  },
+  "Transparencia del fondo de estadísticas (Ctrl + I) (%)": {
+    "en": "Statistics background transparency (Ctrl + I) (%)",
+    "pt_BR": "Transparência do fundo das estatísticas (Ctrl + I) (%)"
+  },
+  "0 %: opaco. 100 %: transparente. Independiente de la ayuda; conserva la opacidad del texto y las barras. Se aplica al guardar.": {
+    "en": "0%: opaque. 100%: transparent. Independent of help; text and bars stay opaque. Applied when saved.",
+    "pt_BR": "0%: opaco. 100%: transparente. Independente da ajuda; texto e barras permanecem opacos. Aplicado ao salvar."
+  },
+  "0 %: opaco. 100 %: transparente. Vista previa inmediata; guardá para conservar el cambio.": {
+    "en": "0%: opaque. 100%: transparent. Instant preview; save to keep the change.",
+    "pt_BR": "0%: opaco. 100%: transparente. Prévia imediata; salve para manter a alteração."
+  },
+  "Independiente de la ayuda. Vista previa inmediata; guardá para conservar el cambio.": {
+    "en": "Independent of help. Instant preview; save to keep the change.",
+    "pt_BR": "Independente da ajuda. Prévia imediata; salve para manter a alteração."
+  },
+  "Transparencia de configuración sobre el video (%)": {
+    "en": "Settings transparency over video (%)",
+    "pt_BR": "Transparência das configurações sobre o vídeo (%)"
+  },
+  "Solo durante la reproducción. Vista previa inmediata; guardá para conservar el cambio. En la biblioteca permanece opaca.": {
+    "en": "Only during playback. Instant preview; save to keep the change. Settings stay opaque in the library.",
+    "pt_BR": "Só durante a reprodução. Prévia imediata; salve para manter a alteração. Na biblioteca permanece opaca."
   }
 }

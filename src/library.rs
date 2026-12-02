@@ -187,7 +187,7 @@ fn query(parent: Option<&str>) -> Result<Catalog, String> {
     crate::catalog::query(parent)
 }
 #[derive(Clone)]
-struct DecodedImage {
+pub(crate) struct DecodedImage {
     pixels: glib::Bytes,
     width: i32,
     height: i32,
@@ -204,7 +204,7 @@ impl DecodedImage {
             alpha: image.has_alpha(),
         }
     }
-    fn texture(&self) -> gdk::Texture {
+    pub(crate) fn texture(&self) -> gdk::Texture {
         gdk::MemoryTexture::new(
             self.width,
             self.height,
@@ -219,6 +219,27 @@ impl DecodedImage {
         .upcast()
     }
 }
+// Reutiliza las miniaturas locales; se ejecuta en el trabajador de reproducción automática.
+pub(crate) fn next_title_art(item: &Item) -> Option<DecodedImage> {
+    let directory = glib::user_cache_dir().join("projektor/images");
+    let mut paths = vec![
+        PathBuf::from(&item.local_backdrop),
+        PathBuf::from(&item.local_poster),
+    ];
+    if let Some(tag) = item.backdrop_image_tags.first() {
+        paths.push(directory.join(format!("{}_Backdrop_{}.jpg", item.id, tag)));
+    }
+    if let Some(tag) = item.image_tags.get("Primary") {
+        paths.push(directory.join(format!("{}_Primary_{}.jpg", item.id, tag)));
+    }
+    paths
+        .iter()
+        .filter(|p| !p.as_os_str().is_empty())
+        .find_map(|path| {
+            load_artwork(path, 360, 540, true).map(|image| DecodedImage::from_pixbuf(&image))
+        })
+}
+
 #[derive(Clone)]
 struct PreparedImage {
     image: DecodedImage,
@@ -3159,7 +3180,15 @@ pub fn build(
     logo.set_content_fit(gtk::ContentFit::Contain);
     logo.set_size_request(104, 44);
     logo.set_valign(gtk::Align::Center);
-    navigation.append(&logo);
+    let logo_button = gtk::Button::new();
+    logo_button.set_child(Some(&logo));
+    logo_button.add_css_class("flat");
+    logo_button.set_valign(gtk::Align::Center);
+    logo_button.set_tooltip_text(Some(&crate::i18n::text("Inicio")));
+    logo_button.update_property(&[gtk::accessible::Property::Label(&crate::i18n::text(
+        "Inicio",
+    ))]);
+    navigation.append(&logo_button);
     let back = gtk::Button::from_icon_name("go-previous-symbolic");
     let back_content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     back_content.append(&gtk::Image::from_icon_name("go-previous-symbolic"));
@@ -3298,6 +3327,7 @@ pub fn build(
         button.set_child(Some(&content));
         button.set_tooltip_text(Some(&crate::i18n::text(name)));
         button.add_css_class("nav-tab");
+        button.set_visible(*name != "Música");
         button.set_valign(gtk::Align::Center);
         if let Some(first) = buttons.first() {
             button.set_group(Some(first));
@@ -3315,6 +3345,12 @@ pub fn build(
         .build();
     navigation.append(&tab_scroll);
     buttons[0].set_active(true);
+    let home_button = buttons[0].clone();
+    logo_button.connect_clicked(glib::clone!(
+        #[weak]
+        home_button,
+        move |_| home_button.emit_clicked()
+    ));
     let search = gtk::SearchEntry::new();
     search.set_placeholder_text(Some(&crate::i18n::text("Buscar en la biblioteca")));
     search.set_hexpand(false);
@@ -3512,15 +3548,8 @@ pub fn build(
                     .iter()
                     .filter(|i| {
                         if !query.is_empty() {
-                            matches!(
-                                i.kind.as_str(),
-                                "Movie"
-                                    | "Series"
-                                    | "BoxSet"
-                                    | "Audio"
-                                    | "MusicAlbum"
-                                    | "MusicArtist"
-                            ) && i.matches_search(&query)
+                            matches!(i.kind.as_str(), "Movie" | "Series" | "BoxSet")
+                                && i.matches_search(&query)
                         } else {
                             match selected.get() {
                                 1 => i.kind == "Movie" && i.media_category != "MusicVideo",

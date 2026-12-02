@@ -27,6 +27,7 @@ pub struct Track {
     pub id: String,
     pub label: String,
     pub detail: String,
+    pub external_filename: String,
 }
 #[derive(Clone, Default, Debug)]
 pub struct State {
@@ -48,6 +49,7 @@ pub struct State {
     pub error: String,
     pub playlist_count: usize,
     pub dropped: String,
+    pub statistics: Vec<(String, String)>,
 }
 struct Handle(*mut mpv_handle, AtomicBool);
 impl Handle {
@@ -205,6 +207,7 @@ fn tracks(core: &Handle, kind: &str) -> Vec<Track> {
             let title = get(core, &format!("{prefix}/title"));
             let detail = track_language(&language, &title);
             Some(Track {
+                external_filename: get(core, &format!("{prefix}/external-filename")),
                 detail,
                 label: format!(
                     "{id} · {}{}",
@@ -318,6 +321,7 @@ impl Player {
         let (thread_core, thread_state, thread_stop) = (core.clone(), state.clone(), stop.clone());
         let worker = thread::spawn(move || {
             let mut failure = String::new();
+            let mut statistics = Vec::new();
             let mut load_generation = 0;
             let mut loaded = false;
             let mut last = Instant::now() - Duration::from_secs(1);
@@ -326,11 +330,42 @@ impl Player {
                     break;
                 }
                 for command in receiver.try_iter() {
+                    if command
+                        .first()
+                        .is_some_and(|c| c == "__projektor_statistics")
+                    {
+                        statistics = [
+                            ("Resolución de video", "video-params/w"),
+                            ("Relación de aspecto", "video-params/aspect"),
+                            ("FPS del video", "container-fps"),
+                            ("Códec de video", "video-codec"),
+                            ("Formato de píxel", "video-params/pixelformat"),
+                            ("Decodificación por hardware", "hwdec-current"),
+                            ("Fotogramas perdidos", "frame-drop-count"),
+                            ("Códec de audio", "audio-codec-name"),
+                            ("Canales de audio", "audio-params/channels"),
+                            ("Frecuencia de audio (Hz)", "audio-params/samplerate"),
+                            ("Búfer disponible (s)", "demuxer-cache-duration"),
+                        ]
+                        .into_iter()
+                        .filter_map(|(label, property)| {
+                            let mut value = get(&thread_core, property);
+                            if property == "video-params/w" && !value.is_empty() {
+                                value =
+                                    format!("{} × {}", value, get(&thread_core, "video-params/h"));
+                            }
+                            (!value.is_empty()).then(|| (label.to_owned(), value))
+                        })
+                        .collect();
+                        continue;
+                    }
+
                     if std::env::var_os("PROJEKTOR_SELF_TEST").is_some() {
                         eprintln!("TEST_COMMAND {command:?}");
                     }
                     if command.first().is_some_and(|c| c == "loadfile") {
                         failure.clear();
+                        statistics.clear();
                         loaded = false;
                     }
                     let args: Result<Vec<_>, _> =
@@ -400,6 +435,7 @@ impl Player {
                         error: failure.clone(),
                         playlist_count: get(&thread_core, "playlist-count").parse().unwrap_or(0),
                         dropped: get(&thread_core, "frame-drop-count"),
+                        statistics: statistics.clone(),
                     };
                     *thread_state.lock().unwrap() = value;
                     last = Instant::now();

@@ -2,6 +2,7 @@ mod autoplay;
 mod backdrop;
 mod cast;
 mod catalog;
+mod credits;
 mod home_layout;
 mod i18n;
 mod image_decode;
@@ -13,6 +14,8 @@ mod profiles;
 mod progress;
 mod settings;
 mod shortcuts;
+mod statistics;
+mod subtitle_editor;
 mod subtitles;
 mod timeline;
 mod window_state;
@@ -241,6 +244,8 @@ fn build(app: &adw::Application) {
         main,
         #[strong]
         preferences,
+        #[weak]
+        views,
         #[strong]
         player,
         #[strong]
@@ -254,7 +259,14 @@ fn build(app: &adw::Application) {
             } else {
                 Some((path, metadata_title.borrow().clone()))
             };
-            settings::present(&main, &preferences, &player, &theme_css, current);
+            settings::present(
+                &main,
+                &preferences,
+                &player,
+                &theme_css,
+                current,
+                views.visible_child_name().as_deref() == Some("player"),
+            );
         }
     ));
     configure.connect_clicked(glib::clone!(
@@ -384,7 +396,7 @@ fn build(app: &adw::Application) {
         "Posición de reproducción",
     ))]);
     controls.append(&seek);
-    timeline::install(&seek, &player);
+    timeline::install(&seek, &video_box, &player);
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
     let back = gtk::Button::from_icon_name("media-seek-backward-symbolic");
     let pause = gtk::Button::from_icon_name("media-playback-start-symbolic");
@@ -410,11 +422,14 @@ fn build(app: &adw::Application) {
     pause.set_tooltip_text(Some(&i18n::text("Pausar o reanudar (Espacio / K)")));
     let help = gtk::Button::with_label("?");
     help.set_tooltip_text(Some(&i18n::text("Atajos del reproductor (F1 / ?)")));
-    help.connect_clicked(shortcuts::present);
+
     row.append(&help);
     let time = gtk::Label::new(Some(&crate::i18n::text("00:00:00 / 00:00:00")));
-    time.set_hexpand(true);
-    row.append(&time);
+    let playback_status = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    playback_status.set_hexpand(true);
+    playback_status.set_halign(gtk::Align::Center);
+    playback_status.append(&time);
+    row.append(&playback_status);
     let volume = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 100.0, 1.0);
     volume.set_value(preferences.borrow().volume);
     volume.set_width_request(100);
@@ -437,19 +452,9 @@ fn build(app: &adw::Application) {
     let diagnostic = gtk::Label::new(Some(&crate::i18n::text("Esperando video")));
     diagnostic.add_css_class("caption");
     diagnostic.add_css_class("status");
-    diagnostic.set_wrap(true);
-    diagnostic.set_margin_top(12);
-    diagnostic.set_margin_bottom(12);
-    diagnostic.set_margin_start(16);
-    diagnostic.set_margin_end(16);
-    let info = gtk::MenuButton::builder()
-        .label("ⓘ")
-        .tooltip_text(crate::i18n::text("Información multimedia"))
-        .build();
-    let info_popover = gtk::Popover::new();
-    info_popover.set_child(Some(&diagnostic));
-    info.set_popover(Some(&info_popover));
-    row.append(&info);
+    diagnostic.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    diagnostic.set_max_width_chars(45);
+    playback_status.append(&diagnostic);
     row.append(&volume_label);
     row.append(&volume);
     let row_scroll = gtk::ScrolledWindow::builder()
@@ -484,6 +489,30 @@ fn build(app: &adw::Application) {
             glib::ControlFlow::Continue
         }
     ));
+    let statistics = statistics::install(&video_box, &views, &player);
+    let help_panel = shortcuts::install(&video_box);
+    help_panel.connect_visible_notify(glib::clone!(
+        #[weak]
+        statistics,
+        move |panel| {
+            if panel.is_visible() {
+                statistics.set_visible(false);
+            }
+        }
+    ));
+    help.connect_clicked(glib::clone!(
+        #[weak]
+        help_panel,
+        move |_| {
+            help_panel.set_visible(!help_panel.is_visible());
+        }
+    ));
+    views.connect_visible_child_notify(glib::clone!(
+        #[weak]
+        help_panel,
+        move |_| help_panel.set_visible(false)
+    ));
+
     let osd = Osd::new(&video_box);
     views.connect_visible_child_notify(glib::clone!(
         #[strong]
@@ -548,11 +577,14 @@ fn build(app: &adw::Application) {
             #[strong]
             last_activity,
             #[weak]
+            help_panel,
+            #[weak]
             main,
             #[upgrade_or]
             glib::ControlFlow::Break,
             move || {
-                if main.is_fullscreen()
+                if !help_panel.is_visible()
+                    && main.is_fullscreen()
                     && video_box.is_mapped()
                     && last_activity.get().elapsed() >= Duration::from_secs(3)
                 {
@@ -676,6 +708,8 @@ fn build(app: &adw::Application) {
         ),
     );
     let start_media: Rc<dyn Fn(String, f64, String)> = Rc::new(glib::clone!(
+        #[weak]
+        main,
         #[strong]
         playback_epoch,
         #[strong]
@@ -724,6 +758,10 @@ fn build(app: &adw::Application) {
             } else {
                 *pending.borrow_mut() = Some((path, start));
             }
+            // Respetar el modo elegido al pasar al siguiente título durante la reproducción.
+            if views.visible_child_name().as_deref() != Some("player") {
+                main.fullscreen();
+            }
             views.set_visible_child_name("player");
         }
     ));
@@ -735,7 +773,7 @@ fn build(app: &adw::Application) {
         start_media.clone(),
     );
     autoplay::install(
-        &video_box,
+        (&video_box, &row),
         &views,
         &player,
         progress.clone(),
@@ -743,6 +781,7 @@ fn build(app: &adw::Application) {
         start_media.clone(),
         return_to_library.clone(),
     );
+    subtitle_editor::install(&row, &player);
     let open_media: Rc<dyn Fn(String, f64, String)> = Rc::new(glib::clone!(
         #[strong]
         start_media,
@@ -1019,6 +1058,10 @@ fn build(app: &adw::Application) {
     keys.set_propagation_phase(gtk::PropagationPhase::Capture);
     keys.connect_key_pressed(glib::clone!(
         #[weak]
+        statistics,
+        #[weak]
+        help_panel,
+        #[weak]
         previous_title,
         #[weak]
         next_title,
@@ -1051,6 +1094,20 @@ fn build(app: &adw::Application) {
                 return glib::Propagation::Proceed;
             }
             let playing = views.visible_child_name().as_deref() == Some("player");
+            if help_panel.is_visible() {
+                if matches!(key, gdk::Key::Escape | gdk::Key::F1 | gdk::Key::question) {
+                    help_panel.set_visible(false);
+                }
+                return glib::Propagation::Stop;
+            }
+
+            if playing && shortcuts::statistics_key(key, modifiers) {
+                statistics.set_visible(!statistics.is_visible());
+                if statistics.is_visible() {
+                    player.command(&["__projektor_statistics"]);
+                }
+                return glib::Propagation::Stop;
+            }
             let elevation_arrow = shortcuts::elevation_arrow(key, modifiers);
             if elevation_arrow.is_none()
                 && modifiers.intersects(
@@ -1074,7 +1131,21 @@ fn build(app: &adw::Application) {
                 return glib::Propagation::Proceed;
             }
             if matches!(key, gdk::Key::F1 | gdk::Key::question) {
-                shortcuts::present(&video);
+                help_panel.set_visible(true);
+                video.set_cursor_from_name(None);
+                return glib::Propagation::Stop;
+            }
+            if let Some(percent) = shortcuts::keypad_percent(key) {
+                let duration = player.state().duration;
+                if duration.is_finite() && duration > 0.0 {
+                    let target = duration * f64::from(percent) / 100.0;
+                    player.command(&["seek", &target.to_string(), "absolute+exact"]);
+                    osd.show(
+                        "media-seek-forward-symbolic",
+                        &format!("{percent}% · {}", clock(target)),
+                        None,
+                    );
+                }
                 return glib::Propagation::Stop;
             }
             match key {
@@ -1511,7 +1582,8 @@ fn build(app: &adw::Application) {
         );
     }
     if std::env::var_os("PROJEKTOR_SHORTCUTS_PREVIEW").is_some() {
-        shortcuts::present(&main);
+        views.set_visible_child_name("player");
+        help_panel.set_visible(true);
     }
     if std::env::var_os("PROJEKTOR_PROFILES_PREVIEW").is_some() {
         profiles::present(&main, &player);

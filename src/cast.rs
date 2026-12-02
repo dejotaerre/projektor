@@ -259,6 +259,34 @@ fn show_dialog(
     controls.set_visible(false);
     controls.set_sensitive(false);
     body.append(&controls);
+    let countdown_box = gtk::Box::new(gtk::Orientation::Vertical, 10);
+    let countdown_label = gtk::Label::new(None);
+    countdown_label.set_wrap(true);
+    let countdown_title = gtk::Label::new(None);
+    countdown_title.set_wrap(true);
+    countdown_title.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+    countdown_title.set_max_width_chars(28);
+    countdown_title.add_css_class("next-title-name");
+    let countdown_image = gtk::Picture::builder()
+        .can_shrink(true)
+        .content_fit(gtk::ContentFit::Contain)
+        .build();
+    let countdown_frame = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .vscrollbar_policy(gtk::PolicyType::Never)
+        .child(&countdown_image)
+        .build();
+    countdown_frame.set_size_request(320, 180);
+    countdown_frame.add_css_class("next-title-art");
+    countdown_frame.set_visible(false);
+    countdown_box.append(&countdown_frame);
+    countdown_box.append(&countdown_title);
+    let cancel_next = gtk::Button::with_label(&crate::i18n::text("Cancelar"));
+    countdown_box.append(&countdown_label);
+    countdown_box.append(&cancel_next);
+    countdown_box.set_visible(false);
+    body.append(&countdown_box);
+
     let volume = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 100.0, 5.0);
     volume.set_value(50.0);
     volume.set_draw_value(true);
@@ -433,7 +461,7 @@ fn show_dialog(
     let updating_volume = Rc::new(Cell::new(false));
     start.connect_clicked(glib::clone!(
         #[weak] device, #[weak] setup, #[weak] host, #[weak] audio, #[weak] subtitles, #[weak] resume,
-        #[weak] start, #[weak] status, #[weak] clock, #[weak] controls, #[weak] volume, #[weak] pause, #[weak] autoplay, #[weak] title, #[weak] next,
+        #[weak] start, #[weak] status, #[weak] clock, #[weak] controls, #[weak] volume, #[weak] pause, #[weak] autoplay, #[weak] title, #[weak] next, #[weak] countdown_box, #[weak] countdown_label, #[weak] countdown_title, #[weak] countdown_image, #[weak] countdown_frame,
         #[strong] path, #[strong] item, #[strong] progress, #[strong] changed, #[strong] player,
         #[strong] audio_ids, #[strong] subtitle_ids, #[strong] pipe, #[strong] position, #[strong] paused, #[strong] updating_volume,
         move |_| {
@@ -452,8 +480,16 @@ fn show_dialog(
             let output = child.stdout.take().unwrap();
             let (tx, rx) = mpsc::channel();
             std::thread::spawn(move || {
+                let mut last_art = String::new();
                 for line in BufReader::new(output).lines().map_while(Result::ok) {
-                    if let Ok(value) = serde_json::from_str::<Value>(&line) { let _ = tx.send(value); }
+                    if let Ok(value) = serde_json::from_str::<Value>(&line) {
+                        let key = value["countdown"]["item"]["Path"].as_str().unwrap_or("").to_owned();
+                        let artwork = if key != last_art {
+                            last_art = key;
+                            Some(serde_json::from_value::<Item>(value["countdown"]["item"].clone()).ok().and_then(|item| crate::library::next_title_art(&item)))
+                        } else { None };
+                        let _ = tx.send((value, artwork));
+                    }
                 }
                 let _ = child.wait();
             });
@@ -463,12 +499,23 @@ fn show_dialog(
             glib::timeout_add_local(Duration::from_millis(150), glib::clone!(
                 #[strong] device, #[strong] setup, #[strong] start, #[strong] status, #[strong] clock, #[strong] controls, #[strong] volume, #[strong] pause,
                 #[strong] pipe, #[strong] progress, #[strong] changed,
-                #[strong] position, #[strong] paused, #[strong] updating_volume, #[strong] last_flush, #[strong] failed, #[strong] title, #[strong] next,
+                #[strong] position, #[strong] paused, #[strong] updating_volume, #[strong] last_flush, #[strong] failed, #[strong] title, #[strong] next, #[strong] countdown_box, #[strong] countdown_label, #[strong] countdown_title, #[strong] countdown_image, #[strong] countdown_frame,
                 #[strong] player, #[strong] handed_off, #[strong] path,
                 move || {
                     loop {
                         match rx.try_recv() {
-                            Ok(value) => match value["event"].as_str().unwrap_or("") {
+                            Ok((value, artwork)) => {
+                                if let Some(artwork) = artwork {
+                                    countdown_image.set_paintable(artwork.as_ref().map(|image| image.texture()).as_ref());
+                                    countdown_frame.set_visible(artwork.is_some());
+                                }
+                                let counting = value["countdown"]["seconds"].as_u64();
+                                countdown_box.set_visible(counting.is_some());
+                                if let Some(seconds) = counting {
+                                    countdown_title.set_text(value["countdown"]["title"].as_str().unwrap_or(""));
+                                    countdown_label.set_text(&crate::i18n::text("Se reproducirá en {seconds}…").replace("{seconds}", &seconds.to_string()));
+                                }
+                                match value["event"].as_str().unwrap_or("") {
                                 "message" => { next.set_sensitive(value["up_next"].as_array().is_some_and(|items| !items.is_empty())); status.set_text(&crate::i18n::text("Preparando reproducción…" )); controls.set_sensitive(true); }
                                 "error" => { failed.set(true); status.set_text(&crate::i18n::text(value["message"].as_str().unwrap_or("Error de transmisión") )); },
                                 "status" => {
@@ -497,9 +544,10 @@ fn show_dialog(
                                 }
                                 "ended" if value["path"].as_str().is_some_and(|p| !p.is_empty()) => { pipe.borrow_mut().take(); },
                                 _ => {}
-                            },
+                            }},
                             Err(mpsc::TryRecvError::Empty) => return glib::ControlFlow::Continue,
                             Err(_) => {
+                                countdown_box.set_visible(false);
                                 pipe.borrow_mut().take();progress.borrow_mut().flush();changed();
                                 device.set_sensitive(true);setup.set_sensitive(true);start.set_sensitive(true);start.set_visible(true);controls.set_visible(false);volume.set_visible(false);clock.set_visible(false);controls.set_sensitive(false);volume.set_sensitive(false);
                                 if !failed.get() {
@@ -511,6 +559,11 @@ fn show_dialog(
                     }
                 }));
         }));
+    cancel_next.connect_clicked(glib::clone!(
+        #[strong]
+        pipe,
+        move |_| send(&pipe, json!({"command":"cancel-next"}))
+    ));
     next.connect_clicked(glib::clone!(
         #[strong]
         pipe,

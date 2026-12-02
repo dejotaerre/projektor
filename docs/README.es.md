@@ -120,3 +120,20 @@ Se muestran separadas de TMDB: IMDb sobre 10 y Rotten Tomatoes como porcentaje d
 4. Usá **Completar calificaciones** para tu biblioteca existente. Cada tanda consulta hasta 100 títulos con identificador IMDb; repetí para bibliotecas mayores. Los resultados se reutilizan durante 30 días. Los títulos nuevos identificados consultan OMDb automáticamente si está configurado.
 
 Si no hay puntuación, no se muestra. El contenido de OMDb tiene licencia CC BY-NC 4.0, independiente de la licencia MIT del código.
+
+## Ayuda, estadísticas y transparencias
+
+**F1 / ?** abre la ayuda sobre el video; **Esc, F1, ? o ×** la cierran. **Ctrl+I** muestra estadísticas compactas con barras. Podés arrastrar el encabezado y se recuerda la posición.
+
+En **Configuración → General → Apariencia**, ayuda, estadísticas y configuración durante la reproducción tienen transparencias independientes. Se previsualizan al instante; **Guardar y aplicar** conserva los valores. Cerrar sin guardar los restaura. Desde la biblioteca, Configuración sigue opaca.
+
+Capturas con un video de prueba generado:
+
+![Ayuda sobre el video](images/player-help.png)
+![Estadísticas de reproducción](images/player-statistics.png)
+
+La reproducción continúa entre episodios y películas de una saga, con una recomendada al finalizar la saga. La cuenta regresiva muestra carátula, permite cancelar y dura **10 segundos por defecto**, configurable de 1 a 120 segundos. El relojito permite marcar o quitar el inicio de créditos por título. Se respeta también al transmitir; la cuenta regresiva de transmisión aparece en los controles de Projektor, no sobre el TV.
+
+El icono de subtítulos junto al reloj abre el subtítulo externo seleccionado con **Gaupol** u otro editor configurado en **Subtítulos → Editor externo**. Projektor recarga los cambios durante reproducción local. Los subtítulos integrados deben extraerse primero. Instalación opcional en Arch/CachyOS: `sudo pacman -S gaupol`.
+
+Para inspeccionar un MKV: **Ctrl+I → MKV · mkvinfo**. Requiere MKVToolNix (`sudo pacman -S mkvtoolnix-cli` en Arch/CachyOS); sin esa herramienta, la opción no aparece. El informe desplazable y copiable incluye la salida normal de mkvinfo en inglés, sin escanear cada fotograma. No modifica el archivo ni necesita API.

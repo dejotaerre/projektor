@@ -1,5 +1,5 @@
 """Servicio local de transmisión; la interfaz solo conecta sus controles."""
-import json, os, queue, signal, socket, sqlite3, subprocess, sys, tempfile, threading, time
+import math, json, os, queue, signal, socket, sqlite3, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -17,6 +17,13 @@ def atomic(path, value):
         os.replace(tmp,path)
     finally:
         if os.path.exists(tmp):os.unlink(tmp)
+
+def countdown_delay():
+    config=Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'projektor/settings.json'
+    try:
+        value=json.loads(config.read_text()).get('autoplay_seconds',10)
+        return value if type(value) is int and 1 <= value <= 120 else 10
+    except (OSError,ValueError,AttributeError):return 10
 
 def catalog():
     result=subprocess.run([sys.executable,str(ROOT/'catalog.py'),'query'],capture_output=True,timeout=30,check=True)
@@ -59,9 +66,12 @@ class Service:
     def __init__(self):
         self.events=queue.Queue();self.clients=set();self.clients_lock=threading.Lock()
         self.child=None;self.last_status={};self.request={};self.item={};self.visited=set();self.pending=[]
+        self.deadline=None;self.countdown_cancelled=False;self.advance_requested=False;self.countdown_seconds=None
         self.autoplay=True;self.stopping=False;self.finished=False;self.snapshot={'event':'ended','active':False};self.last_progress=0
     def publish(self, value):
-        value.update(active=self.child is not None,path=self.request.get('path',''),title=self.request.get('title',''),item=self.item,host=self.request.get('host',''),device_name=self.request.get('device_name',self.request.get('host','TV')),autoplay=self.autoplay,up_next=[i['Name'] for i in self.pending[:5]])
+        value.update(active=self.child is not None or self.deadline is not None,path=self.request.get('path',''),title=self.request.get('title',''),item=self.item,host=self.request.get('host',''),device_name=self.request.get('device_name',self.request.get('host','TV')),autoplay=self.autoplay,up_next=[i['Name'] for i in self.pending[:5]])
+        value['countdown'] = ({'seconds':max(0,math.ceil(self.deadline-time.monotonic())),
+                               'title':self.pending[0]['Name'],'item':self.pending[0]} if self.deadline is not None and self.pending else None)
         self.snapshot=value;atomic(STATE/'cast-session.json',value)
         data=(json.dumps(value,ensure_ascii=False)+'\n').encode()
         with self.clients_lock:
@@ -82,7 +92,46 @@ class Service:
         self.item=next((i for i in items if i.get('Path')==self.request['path']),self.item or {'Path':self.request['path'],'Name':self.request.get('title',''),'Type':'Movie'})
         with sqlite3.connect('file:'+str(DATA/'library.sqlite')+'?mode=ro',uri=True) as db:
             self.pending,self.reason=successors(self.item,items,db,self.visited)
+    def credits_reached(self, value):
+        try:
+            mark=json.loads((STATE/'credits.json').read_text()).get(self.request.get('path',''))
+            return (isinstance(mark,(int,float)) and not isinstance(mark,bool) and math.isfinite(mark)
+                    and 0 < mark < float(value.get('duration',0)) and float(value.get('position',0)) >= mark)
+        except (OSError,ValueError,TypeError,AttributeError):return False
+    def update_countdown(self, value):
+        if self.countdown_cancelled or self.advance_requested or self.stopping or not self.autoplay or not self.pending:return
+        reached=value.get('finished',False) or (value.get('valid') and self.credits_reached(value))
+        if not reached:
+            self.deadline=None;self.countdown_seconds=None
+        elif self.deadline is None:
+            self.deadline=time.monotonic()+countdown_delay();self.countdown_seconds=None
+    def advance(self):
+        self.deadline=None;self.countdown_seconds=None;self.advance_requested=True
+        if self.child:
+            self.save_progress({**self.last_status,'finished':True})
+            self.finished=True;self.stopping=False
+            self.child.stdin.write(json.dumps({'command':'stop'})+'\n');self.child.stdin.flush()
+        else:self.launch_next()
+    def launch_next(self):
+        upcoming=self.pending[0];self.request=next_tracks(self.request,self.item,upcoming);self.item=upcoming;self.launch()
+    def tick_countdown(self):
+        if self.deadline is None:return
+        seconds=max(0,math.ceil(self.deadline-time.monotonic()))
+        if seconds != self.countdown_seconds:
+            self.countdown_seconds=seconds
+            self.publish(dict(self.snapshot))
+        if seconds == 0:self.advance()
+    def worker_exit(self):
+        self.child=None
+        if self.advance_requested and not self.stopping and self.pending:self.launch_next()
+        elif self.finished and not self.stopping and self.autoplay and self.pending and not self.countdown_cancelled:
+            self.update_countdown(self.last_status)
+            self.publish(dict(self.snapshot))
+        else:
+            self.deadline=None
+            self.publish({'event':'ended','active':False})
     def launch(self):
+        self.deadline=None;self.countdown_seconds=None;self.countdown_cancelled=False;self.advance_requested=False
         self.last_status={};self.visited.add(self.request['path']);self.refresh_queue();self.stopping=False;self.finished=False
         self.child=subprocess.Popen([sys.executable,'-u',str(ROOT/'cast.py')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True)
         child=self.child
@@ -98,15 +147,25 @@ class Service:
         action=value.get('command')
         if action=='attach':self.publish(dict(self.snapshot));return
         if action=='start':
-            if self.child:raise ValueError('A cast session is already active. Stop it before starting another.')
+            if self.child or self.deadline is not None:raise ValueError('A cast session is already active. Stop it before starting another.')
             request=value['request'];path=str(Path(request['path']).absolute())
             if not Path(path).is_file():raise ValueError('Media file is unavailable.')
             self.request={**request,'path':path};self.item={};self.visited=set();self.autoplay=bool(request.get('autoplay',True));self.launch();return
-        if action=='autoplay':self.autoplay=bool(value.get('enabled'));self.publish(dict(self.snapshot));return
+        if action=='cancel-next':
+            self.deadline=None;self.countdown_cancelled=True
+            self.publish(dict(self.snapshot) if self.child else {'event':'ended','active':False});return
+        if action=='autoplay':
+            self.autoplay=bool(value.get('enabled'))
+            if not self.autoplay:self.deadline=None
+            self.publish(dict(self.snapshot) if self.child else {'event':'ended','active':False});return
+        if action=='next' and self.pending:self.advance();return
+        if action=='stop':
+            self.deadline=None;self.countdown_cancelled=True
+            if not self.child:self.publish({'event':'ended','active':False});return
+        if action=='seek':self.deadline=None;self.countdown_seconds=None
         if self.child:
             if action=='stop':
                 self.save_progress(self.last_status);self.stopping=True
-            if action=='next':self.stopping=False;self.finished=True;value={'command':'stop'}
             self.child.stdin.write(json.dumps(value)+'\n');self.child.stdin.flush()
     def connection(self, conn):
         conn.settimeout(3)
@@ -134,30 +193,34 @@ class Service:
         self.publish({'event':'ended','active':False})
         try:
             while True:
-                kind,child,value=self.events.get()
+                try:kind,child,value=self.events.get(timeout=.1)
+                except queue.Empty:kind,child,value='tick',None,None
                 try:
                     if kind=='quit':break
                     if kind=='command':self.control(value)
+                    elif kind=='tick':self.tick_countdown()
                     elif child is self.child and kind=='worker':
                         if value.get('event')=='ended':continue
+                        if value.get('event')=='error':
+                            self.deadline=None;self.countdown_cancelled=True
                         if value.get('event')=='status':
                             self.last_status=value
+                            self.update_countdown(value)
                             self.finished=self.finished or value.get('finished',False)
                             if time.monotonic()-self.last_progress>5 or self.finished:
                                 self.save_progress(value);self.last_progress=time.monotonic()
                         self.publish(value)
                     elif child is self.child and kind=='exit':
-                        self.child=None
-                        if self.finished and not self.stopping and self.autoplay and self.pending:
-                            upcoming=self.pending[0];self.request=next_tracks(self.request,self.item,upcoming);self.item=upcoming;self.launch()
-                        else:self.publish({'event':'ended','active':False})
-                except Exception as error:self.publish({'event':'error','message':str(error)})
+                        self.worker_exit()
+                except Exception as error:
+                    self.deadline=None;self.countdown_cancelled=True
+                    self.publish({'event':'error','message':str(error)})
         finally:
             if self.child:
                 self.child.terminate()
                 try:self.child.wait(timeout=12)
                 except subprocess.TimeoutExpired:self.child.kill();self.child.wait()
-            self.child=None;self.publish({'event':'ended','active':False});listener.close();SOCKET.unlink(missing_ok=True)
+            self.child=None;self.deadline=None;self.publish({'event':'ended','active':False});listener.close();SOCKET.unlink(missing_ok=True)
 
 def client():
     first=json.loads(sys.stdin.readline())

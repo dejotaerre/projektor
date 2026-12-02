@@ -116,3 +116,20 @@ As notas são separadas: IMDb de 0 a 10 e Rotten Tomatoes como porcentagem de cr
 4. Clique em **Completar avaliações** para a biblioteca existente. Cada lote consulta até 100 títulos com ID do IMDb; repita para bibliotecas maiores. Os resultados são reutilizados por 30 dias. Novos títulos identificados consultam o OMDb automaticamente quando configurado.
 
 Notas indisponíveis são omitidas. O conteúdo do OMDb tem licença CC BY-NC 4.0, independente da licença MIT do código.
+
+## Ajuda, estatísticas e transparências
+
+**F1 / ?** abre a ajuda sobre o vídeo; **Esc, F1, ? ou ×** fecham. **Ctrl+I** mostra estatísticas compactas com barras. Arraste o cabeçalho para mudar a posição; ela será lembrada.
+
+Em **Configurações → Geral → Aparência**, ajuda, estatísticas e configurações durante a reprodução têm transparências independentes. A prévia é imediata; **Salvar e aplicar** mantém os valores. Fechar sem salvar restaura os anteriores. Na biblioteca, Configurações permanece opaca.
+
+Capturas com um vídeo de teste gerado:
+
+![Ajuda sobre o vídeo](images/player-help.png)
+![Estatísticas de reprodução](images/player-statistics.png)
+
+A reprodução continua entre episódios e filmes de uma saga, com uma recomendação ao terminar a saga. A contagem regressiva mostra a capa, permite cancelar e dura **10 segundos por padrão**, configurável entre 1 e 120 segundos. O relógio permite marcar ou remover o início dos créditos por título. A transmissão também respeita essa marca; a contagem aparece nos controles do Projektor, não sobre a TV.
+
+O ícone de legendas ao lado do relógio abre a legenda externa selecionada no **Gaupol** ou em outro editor definido em **Legendas → Editor externo**. O Projektor recarrega alterações durante a reprodução local. Legendas embutidas precisam ser extraídas primeiro. Instalação opcional no Arch/CachyOS: `sudo pacman -S gaupol`.
+
+Para inspecionar um MKV: **Ctrl+I → MKV · mkvinfo**. Requer MKVToolNix (`sudo pacman -S mkvtoolnix-cli` no Arch/CachyOS); sem a ferramenta, a opção fica oculta. O relatório permite rolar e copiar a saída normal do mkvinfo em inglês, sem examinar cada quadro. Não modifica o arquivo nem exige API.
