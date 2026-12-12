@@ -316,6 +316,8 @@ def query(db, parent=None):
         rating = db.execute('SELECT * FROM ratings_cache WHERE path=?',(row['path'],)).fetchone()
         if rating and rating['imdb_id'] == (item.get('ProviderIds') or {}).get('Imdb',''):
             item['SourceRatings'] = json.loads(rating['data'])
+        if row['kind'] == 'Episode' and row['parent_id']:
+            item['SeriesId'] = aliases.get(row['parent_id'], row['parent_id'])
         item['LocalTitle'] = local_title
         if categories.get(row['folder_id']) == 'musicvideos': item['MediaCategory'] = 'MusicVideo'
         if row['parent_id'] in shows:
@@ -332,7 +334,8 @@ def query(db, parent=None):
             item['ChildCount'] = db.execute('SELECT COUNT(*) FROM collection_members cm JOIN media m ON m.path=cm.path WHERE cm.collection_id=?',(row['id'],)).fetchone()[0]
             music_videos = db.execute("SELECT COUNT(*) FROM collection_members cm JOIN media m ON m.path=cm.path JOIN folders f ON f.id=m.folder_id WHERE cm.collection_id=? AND f.category='musicvideos'",(row['id'],)).fetchone()[0]
             if music_videos and music_videos == item['ChildCount']: item['MediaCategory'] = 'MusicVideo'
-            if item['ChildCount']: items.append(item)
+            if item['ChildCount'] >= 2 or music_videos:
+                items.append(item)
     config = Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'projektor/settings.json'
     try: language=json.loads(config.read_text()).get('title_language',0)
     except (OSError,ValueError): language=0
@@ -414,7 +417,12 @@ def playback_navigation(db, path):
         ordered=sorted((i for i in items if i.get('Type')=='Episode'),key=lambda i:(i.get('ParentIndexNumber') or 0,i.get('IndexNumber') or 0,i.get('Path','')))
         result.update(kind='episodes',season=row['season'])
     elif row['kind']=='Movie':
-        collections=db.execute('SELECT collection_id FROM collection_members WHERE path=? ORDER BY collection_id',(path,)).fetchall()
+        # Ignora sagas de una sola película y prioriza la saga más amplia si hay solapamientos.
+        collections=db.execute('SELECT cm.collection_id FROM collection_members cm '
+            'JOIN media m ON m.path=cm.path WHERE m.kind="Movie" '
+            'AND cm.collection_id IN (SELECT collection_id FROM collection_members WHERE path=?) '
+            'GROUP BY cm.collection_id HAVING COUNT(*) >= 2 '
+            'ORDER BY COUNT(*) DESC,cm.collection_id',(path,)).fetchall()
         if collections:
             ordered=[i for i in query(db,collections[0][0])['items'] if i.get('Type')=='Movie']
             result['kind']='collection'

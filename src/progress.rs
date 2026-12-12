@@ -141,6 +141,9 @@ impl Progress {
             }
         }
     }
+    pub fn item_for_path(&self, path: &str) -> Option<&Item> {
+        self.known_items.get(path)
+    }
     pub fn remembered_items(&self) -> Vec<Item> {
         self.known_items.values().cloned().collect()
     }

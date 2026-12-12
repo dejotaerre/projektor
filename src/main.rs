@@ -18,6 +18,7 @@ mod statistics;
 mod subtitle_editor;
 mod subtitles;
 mod timeline;
+mod vintage;
 mod window_state;
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
@@ -244,8 +245,6 @@ fn build(app: &adw::Application) {
         main,
         #[strong]
         preferences,
-        #[weak]
-        views,
         #[strong]
         player,
         #[strong]
@@ -259,14 +258,7 @@ fn build(app: &adw::Application) {
             } else {
                 Some((path, metadata_title.borrow().clone()))
             };
-            settings::present(
-                &main,
-                &preferences,
-                &player,
-                &theme_css,
-                current,
-                views.visible_child_name().as_deref() == Some("player"),
-            );
+            settings::present(&main, &preferences, &player, &theme_css, current);
         }
     ));
     configure.connect_clicked(glib::clone!(
@@ -380,7 +372,7 @@ fn build(app: &adw::Application) {
     area.set_required_version(3, 2);
     area.set_allowed_apis(gdk::GLAPI::GL | gdk::GLAPI::GLES);
     area.add_css_class("cinema");
-    video_box.set_child(Some(&area));
+    let vintage_frame = vintage::install(&video_box, &area);
     let controls = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .spacing(0)
@@ -475,17 +467,36 @@ fn build(app: &adw::Application) {
         controls,
         #[weak]
         main,
+        #[weak]
+        vintage_frame,
+        #[strong]
+        progress,
+        #[strong]
+        preferences,
+        #[strong]
+        player,
         #[upgrade_or]
         glib::ControlFlow::Break,
-        move |_, _| {
+        move |widget, _| {
+            let (enabled, scanlines) = {
+                let prefs = preferences.borrow();
+                let path = player.state().path;
+                prefs.vintage_for(&path, progress.borrow().item_for_path(&path))
+            };
             let bottom = if main.is_fullscreen() {
                 0
             } else {
                 controls.height() + controls.margin_bottom() + 4
             };
-            if area.margin_bottom() != bottom {
-                area.set_margin_bottom(bottom);
-            }
+            vintage::layout(
+                &area,
+                &vintage_frame,
+                widget.width(),
+                widget.height(),
+                main.is_fullscreen() && enabled,
+                bottom,
+                scanlines,
+            );
             glib::ControlFlow::Continue
         }
     ));
@@ -511,6 +522,18 @@ fn build(app: &adw::Application) {
         #[weak]
         help_panel,
         move |_| help_panel.set_visible(false)
+    ));
+
+    views.connect_visible_child_notify(glib::clone!(
+        #[weak]
+        main,
+        move |views| {
+            if views.visible_child_name().as_deref() == Some("player") {
+                main.add_css_class("playback-active");
+            } else {
+                main.remove_css_class("playback-active");
+            }
+        }
     ));
 
     let osd = Osd::new(&video_box);
@@ -738,6 +761,11 @@ fn build(app: &adw::Application) {
             playback_epoch.set(playback_epoch.get().wrapping_add(1));
             progress.borrow_mut().checkpoint(&player.state());
             progress.borrow_mut().begin(&path, start);
+            if let Some(item) = progress.borrow().item_for_path(&path)
+                && let Err(error) = preferences.borrow_mut().adopt_vintage_series(item)
+            {
+                eprintln!("No se pudo guardar el marco de la serie: {error}");
+            }
             preferences
                 .borrow()
                 .for_title(&path)
@@ -771,6 +799,13 @@ fn build(app: &adw::Application) {
         &player,
         progress.clone(),
         start_media.clone(),
+    );
+    vintage::install_controls(
+        &vintage_frame,
+        &player,
+        &volume,
+        &previous_title,
+        &next_title,
     );
     autoplay::install(
         (&video_box, &row),

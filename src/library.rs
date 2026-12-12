@@ -93,9 +93,19 @@ pub struct Item {
     pub backdrop_image_tags: Vec<String>,
     pub user_data: UserData,
     pub series_name: String,
+    pub series_id: String,
     pub index_number: Option<u32>,
 }
 impl Item {
+    pub fn vintage_scope(&self) -> String {
+        if self.kind == "Episode" && !self.series_id.is_empty() {
+            format!("vintage-series:{}", self.series_id)
+        } else if self.kind == "Episode" && !self.series_name.is_empty() {
+            format!("vintage-series-name:{}", self.series_name)
+        } else {
+            self.local_path().unwrap_or_else(|| self.path.clone())
+        }
+    }
     fn matches_search(&self, query: &str) -> bool {
         let query = query.trim().to_lowercase();
         [
@@ -583,7 +593,13 @@ fn play_button(item: &Item, play: &Play) -> gtk::Button {
     ));
     button
 }
-fn hero(item: &Item, images: &Rc<Images>, play: &Play, compact: bool) -> gtk::Overlay {
+fn hero(
+    item: &Item,
+    images: &Rc<Images>,
+    play: &Play,
+    nav: &adw::NavigationView,
+    compact: bool,
+) -> gtk::Overlay {
     let overlay = gtk::Overlay::new();
     overlay.add_css_class("hero");
     let picture = images.picture(item, true, 400, if compact { 320 } else { 380 }, true);
@@ -660,17 +676,51 @@ fn hero(item: &Item, images: &Rc<Images>, play: &Play, compact: bool) -> gtk::Ov
         content.append(&buttons);
     }
     overlay.add_overlay(&content);
+    overlay.set_cursor_from_name(Some("pointer"));
+    let click = gtk::GestureClick::new();
+    click.set_button(1);
+    click.connect_released(glib::clone!(
+        #[weak]
+        overlay,
+        #[weak]
+        nav,
+        #[strong]
+        item,
+        #[strong]
+        images,
+        #[strong]
+        play,
+        move |gesture, count, x, y| {
+            if count != 1 {
+                return;
+            }
+            // Los botones conservan su acción y no abren además la ficha.
+            let mut target = overlay.pick(x, y, gtk::PickFlags::DEFAULT);
+            while let Some(widget) = target {
+                if widget.is::<gtk::Button>() {
+                    return;
+                }
+                if widget == overlay {
+                    break;
+                }
+                target = widget.parent();
+            }
+            gesture.set_state(gtk::EventSequenceState::Claimed);
+            detail(&item, &images, &nav, &play);
+        }
+    ));
+    overlay.add_controller(click);
     overlay
 }
-fn featured_candidates(items: &[Item], seed: u64) -> Vec<Item> {
+fn featured_candidates(items: &[Item], seed: u64, kind: &str) -> Vec<Item> {
     use std::hash::{Hash, Hasher};
     let mut movies: Vec<_> = items
         .iter()
         .filter(|i| {
-            i.kind == "Movie"
+            i.kind == kind
                 && i.media_category != "MusicVideo"
                 && !i.unavailable
-                && i.local_path().is_some()
+                && (kind != "Movie" || i.local_path().is_some())
         })
         .cloned()
         .collect();
@@ -688,7 +738,13 @@ fn featured_candidates(items: &[Item], seed: u64) -> Vec<Item> {
     movies
 }
 
-fn featured(items: &[Item], images: &Rc<Images>, play: &Play) -> gtk::Overlay {
+fn featured(
+    items: &[Item],
+    kind: &str,
+    images: &Rc<Images>,
+    play: &Play,
+    nav: &adw::NavigationView,
+) -> gtk::Overlay {
     let frame = gtk::Overlay::new();
     let geometry = gtk::DrawingArea::new();
     geometry.set_height_request(380);
@@ -752,12 +808,13 @@ fn featured(items: &[Item], images: &Rc<Images>, play: &Play) -> gtk::Overlay {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos() as u64;
-    let choices = featured_candidates(items, seed);
+    let choices = featured_candidates(items, seed, kind);
     if choices.is_empty() {
+        frame.set_visible(false);
         return frame;
     }
     stack.add_named(
-        &hero(&choices[0], images, play, false),
+        &hero(&choices[0], images, play, nav, false),
         Some(&choices[0].id),
     );
     if choices.len() == 1 {
@@ -771,6 +828,8 @@ fn featured(items: &[Item], images: &Rc<Images>, play: &Play) -> gtk::Overlay {
         images,
         #[strong]
         play,
+        #[weak]
+        nav,
         move || {
             let next = (index.get() + 1) % choices.len();
             index.set(next);
@@ -783,7 +842,7 @@ fn featured(items: &[Item], images: &Rc<Images>, play: &Play) -> gtk::Overlay {
                 }
             }
             let item = &choices[next];
-            stack.add_named(&hero(item, &images, &play, false), Some(&item.id));
+            stack.add_named(&hero(item, &images, &play, &nav, false), Some(&item.id));
             stack.set_visible_child_name(&item.id);
             if std::env::var_os("PROJEKTOR_FEATURED_TEST").is_some() {
                 eprintln!("FEATURED_TEST rotated {}", item.id);
@@ -1636,7 +1695,7 @@ fn shelf_layout(
         row.append(&card_layout(item, images, nav, play, false, landscape));
     }
     let scroll = gtk::ScrolledWindow::builder()
-        .hscrollbar_policy(gtk::PolicyType::Automatic)
+        .hscrollbar_policy(gtk::PolicyType::External)
         .vscrollbar_policy(gtk::PolicyType::Never)
         .propagate_natural_height(true)
         .child(&row)
@@ -1886,21 +1945,90 @@ fn detail_tracks(item: &Item, play: &Play) -> gtk::Box {
         }
     ));
     body.append(&elevation_row);
+    if let Err(error) = play.preferences.borrow_mut().adopt_vintage_series(item) {
+        status.set_text(&crate::i18n::text(&error));
+    }
+    let vintage_scope = item.vintage_scope();
+    let vintage_settings = play.preferences.borrow().vintage_for(&path, Some(item));
+    let vintage_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    vintage_row.append(&label("Marco de TV", "detail-fact-heading"));
+    let vintage_choice = gtk::DropDown::new(
+        Some(crate::i18n::strings(&["Sin marco", "TV vintage · Años 70"])),
+        gtk::Expression::NONE,
+    );
+    vintage_choice.set_hexpand(true);
+    vintage_choice.set_selected(u32::from(vintage_settings.0));
+    vintage_row.append(&vintage_choice);
+    vintage_row.append(&label("Líneas de TV", "detail-fact-heading"));
+    let scanlines = gtk::DropDown::new(
+        Some(crate::i18n::strings(&["Desactivado", "Suaves", "Marcadas"])),
+        gtk::Expression::NONE,
+    );
+    scanlines.set_selected(vintage_settings.1.min(2));
+    scanlines.set_sensitive(vintage_choice.selected() == 1);
+    vintage_row.append(&scanlines);
+    vintage_choice.connect_selected_notify(glib::clone!(
+        #[weak]
+        scanlines,
+        move |choice| scanlines.set_sensitive(choice.selected() == 1)
+    ));
+    scanlines.connect_selected_notify(glib::clone!(
+        #[strong]
+        play,
+        #[strong]
+        vintage_scope,
+        #[weak]
+        status,
+        move |choice| {
+            match play
+                .preferences
+                .borrow_mut()
+                .remember_vintage_scanlines(&vintage_scope, choice.selected())
+            {
+                Ok(()) => {
+                    status.set_text(&crate::i18n::text("Selección guardada para este título"))
+                }
+                Err(error) => status.set_text(&crate::i18n::text(&error)),
+            }
+        }
+    ));
+    vintage_row.set_visible(false);
+    body.append(&vintage_row);
+    vintage_choice.connect_selected_notify(glib::clone!(
+        #[strong]
+        play,
+        #[strong]
+        vintage_scope,
+        #[weak]
+        status,
+        move |choice| {
+            if let Err(error) = play
+                .preferences
+                .borrow_mut()
+                .remember_vintage_tv(&vintage_scope, choice.selected() == 1)
+            {
+                status.set_text(&crate::i18n::text(&error));
+            } else {
+                status.set_text(&crate::i18n::text("Selección guardada para este título"));
+            }
+        }
+    ));
     body.append(&crate::profiles::title_selectors(&path));
     let settings = play.preferences.borrow().for_title(&path);
     let (tx, rx) = mpsc::channel();
     let file = path.clone();
     thread::spawn(move || {
-        let _ = tx.send(crate::mpv::inspect(
-            &file,
-            settings.audio_language,
-            settings.subtitle_language,
-        ));
+        let aspect = crate::vintage::file_aspect(&file);
+        let result =
+            crate::mpv::inspect(&file, settings.audio_language, settings.subtitle_language);
+        let _ = tx.send((aspect, result));
     });
     let preferences = play.preferences.clone();
     glib::timeout_add_local(
         Duration::from_millis(100),
         glib::clone!(
+            #[weak]
+            vintage_row,
             #[weak]
             audio,
             #[weak]
@@ -1910,9 +2038,10 @@ fn detail_tracks(item: &Item, play: &Play) -> gtk::Box {
             #[upgrade_or]
             glib::ControlFlow::Break,
             move || {
-                let Ok(result) = rx.try_recv() else {
+                let Ok((aspect, result)) = rx.try_recv() else {
                     return glib::ControlFlow::Continue;
                 };
+                vintage_row.set_visible(crate::vintage::near_four_three(aspect));
                 match result {
                     Err(error) => status.set_text(&crate::i18n::text(&error)),
                     Ok(state) => {
@@ -3484,7 +3613,7 @@ pub fn build(
             let body = vertical(28);
             margin(&body, 26);
             if selected.get() == 0 && query.is_empty() {
-                body.append(&featured(&c.items, &images, &play));
+                body.append(&featured(&c.items, "Movie", &images, &play, &nav));
                 if let Some(parent) = resume_slot.parent().and_downcast::<gtk::Box>() {
                     parent.remove(&resume_slot);
                 }
@@ -3569,6 +3698,14 @@ pub fn build(
                     .cloned()
                     .collect();
                 items.sort_by_key(|i| i.name.to_lowercase());
+                if query.is_empty() && matches!(selected.get(), 1..=3) {
+                    let kind = match selected.get() {
+                        2 => "Series",
+                        3 => "BoxSet",
+                        _ => "Movie",
+                    };
+                    body.append(&featured(&items, kind, &images, &play, &nav));
+                }
                 body.append(&label(
                     &if query.is_empty() {
                         if selected.get() == 6 {
@@ -4383,7 +4520,7 @@ mod tests {
             ..movie.clone()
         };
         assert_eq!(
-            featured_candidates(&[movie.clone(), unavailable, series], 1),
+            featured_candidates(&[movie.clone(), unavailable, series], 1, "Movie"),
             vec![movie.clone()]
         );
         let art = Item {
@@ -4391,7 +4528,33 @@ mod tests {
             local_backdrop: "/tmp/art.jpg".into(),
             ..movie.clone()
         };
-        assert_eq!(featured_candidates(&[movie, art.clone()], 2), vec![art]);
+        assert_eq!(
+            featured_candidates(&[movie, art.clone()], 2, "Movie"),
+            vec![art]
+        );
+    }
+
+    #[test]
+    fn featured_sections_keep_series_and_sagas_separate() {
+        let series = Item {
+            id: "series".into(),
+            kind: "Series".into(),
+            ..Default::default()
+        };
+        let saga = Item {
+            id: "saga".into(),
+            kind: "BoxSet".into(),
+            ..Default::default()
+        };
+        let music = Item {
+            id: "music".into(),
+            media_category: "MusicVideo".into(),
+            ..saga.clone()
+        };
+        let items = vec![series.clone(), saga.clone(), music];
+        assert_eq!(featured_candidates(&items, 1, "Series"), vec![series]);
+        assert_eq!(featured_candidates(&items, 1, "BoxSet"), vec![saga]);
+        assert!(featured_candidates(&items, 1, "Movie").is_empty());
     }
 
     #[test]

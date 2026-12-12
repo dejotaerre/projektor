@@ -22,6 +22,13 @@ class NavigationTests(unittest.TestCase):
     m1=add('first');m2=add('second');solo=add('solo',genre='Comedy');similar=add('comedy',genre='Comedy')
     db.execute("INSERT INTO collections VALUES('set','Set','{}')")
     db.executemany("INSERT INTO collection_members(collection_id,path,position) VALUES('set',?,?)",[(m1,1),(m2,2)])
+    db.execute("INSERT INTO collections VALUES('a-single','Single','{}')")
+    db.execute("INSERT INTO collection_members VALUES('a-single',?,0)",(m1,))
+    db.execute("INSERT INTO collections VALUES('solo-set','Solo','{}')")
+    db.execute("INSERT INTO collection_members VALUES('solo-set',?,0)",(solo,))
+    listed=scope['query'](db)['items']
+    self.assertFalse(any(i.get('ChildCount')==1 for i in listed))
+    self.assertEqual(nav(db,solo)['kind'],'recommended')
     self.assertEqual(nav(db,m1)['next']['Path'],m2)
     self.assertIsNone(nav(db,m2)['next'])
     self.assertEqual(nav(db,m2)['previous']['Path'],m1)

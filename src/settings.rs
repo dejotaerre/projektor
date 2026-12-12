@@ -52,6 +52,8 @@ pub struct Settings {
     pub settings_transparency: u32,
     pub audio_delay: f64,
     pub subtitle_delay: f64,
+    pub vintage_tv: bool,
+    pub vintage_scanlines: u32,
     pub hardware: bool,
     pub override_ass: bool,
 }
@@ -81,6 +83,8 @@ impl Default for Settings {
             settings_transparency: 35,
             audio_delay: 0.0,
             subtitle_delay: 0.0,
+            vintage_tv: false,
+            vintage_scanlines: 0,
             hardware: true,
             override_ass: false,
         }
@@ -155,6 +159,53 @@ impl Settings {
         title.subtitle_position = 100.0 - elevation;
         next.titles.insert(path.to_owned(), Box::new(title));
         Ok(next)
+    }
+    pub fn vintage_for(&self, path: &str, item: Option<&crate::library::Item>) -> (bool, u32) {
+        let scoped = item.and_then(|i| self.titles.get(&i.vintage_scope()));
+        scoped
+            .or_else(|| self.titles.get(path))
+            .map_or((false, 0), |s| (s.vintage_tv, s.vintage_scanlines))
+    }
+    pub fn adopt_vintage_series(&mut self, item: &crate::library::Item) -> Result<(), String> {
+        let scope = item.vintage_scope();
+        if item.kind != "Episode" || self.titles.contains_key(&scope) {
+            return Ok(());
+        }
+        let Some(path) = item.local_path() else {
+            return Ok(());
+        };
+        let Some(old) = self.titles.get(&path) else {
+            return Ok(());
+        };
+        // Migra solo el aspecto del televisor; no comparte audio, subtítulos ni progreso.
+        let title = Settings {
+            vintage_tv: old.vintage_tv,
+            vintage_scanlines: old.vintage_scanlines,
+            ..Settings::default()
+        };
+        let mut next = self.clone();
+        next.titles.insert(scope, Box::new(title));
+        next.save()?;
+        *self = next;
+        Ok(())
+    }
+    pub fn remember_vintage_tv(&mut self, path: &str, enabled: bool) -> Result<(), String> {
+        let mut next = self.clone();
+        let mut title = self.for_title(path);
+        title.vintage_tv = enabled;
+        next.titles.insert(path.to_owned(), Box::new(title));
+        next.save()?;
+        *self = next;
+        Ok(())
+    }
+    pub fn remember_vintage_scanlines(&mut self, path: &str, level: u32) -> Result<(), String> {
+        let mut next = self.clone();
+        let mut title = self.for_title(path);
+        title.vintage_scanlines = level.min(2);
+        next.titles.insert(path.to_owned(), Box::new(title));
+        next.save()?;
+        *self = next;
+        Ok(())
     }
     pub fn remember_subtitle_elevation(
         &mut self,
@@ -335,9 +386,23 @@ impl Settings {
         ][self.theme as usize];
         let help_alpha = 1.0 - f64::from(self.help_transparency) / 100.0;
         let stats_alpha = 1.0 - f64::from(self.stats_transparency) / 100.0;
-        css.load_from_string(&format!("@define-color accent_bg_color {accent}; @define-color accent_color {accent}; .nav-tab:checked, .suggested-action, .suggested-action:hover, progressbar progress, scale trough highlight, .player-osd progressbar progress {{ background: {accent}; }} .player-osd image, .brand, .eyebrow {{ color: {accent}; }} .poster-card:hover {{ border-color: {accent}; }} .player-help {{ background: rgba(14,16,20,{help_alpha}); }} .playback-statistics {{ background: rgba(20,22,26,{stats_alpha}); }}"));
+        let dialog_style = playback_dialog_css(self.settings_transparency as f64);
+        css.load_from_string(&format!("{dialog_style} @define-color accent_bg_color {accent}; @define-color accent_color {accent}; .nav-tab:checked, .suggested-action, .suggested-action:hover, progressbar progress, scale trough highlight, .player-osd progressbar progress {{ background: {accent}; }} .player-osd image, .brand, .eyebrow {{ color: {accent}; }} .poster-card:hover {{ border-color: {accent}; }} .player-help {{ background: rgba(14,16,20,{help_alpha}); }} .playback-statistics {{ background: rgba(20,22,26,{stats_alpha}); }}"));
     }
 }
+// Todos los diálogos internos comparten el estilo solo mientras se muestra el reproductor.
+fn playback_dialog_css(transparency: f64) -> String {
+    let alpha = 1.0 - transparency / 100.0;
+    format!(
+        ".playback-active sheet {{ background: rgba(14,16,20,{alpha}); color: #f5f5f5; }}
+         .playback-active sheet headerbar, .playback-active sheet toolbarview > .top-bar,
+         .playback-active sheet preferencespage, .playback-active sheet textview,
+         .playback-active sheet textview text {{ background: transparent; }}
+         .playback-active sheet list.boxed-list {{ background: rgba(35,39,48,0.35); }}
+         .playback-active dimming {{ background: transparent; }}"
+    )
+}
+
 fn spin(
     group: &adw::PreferencesGroup,
     title: &str,
@@ -395,7 +460,6 @@ pub fn present(
     player: &Rc<mpv::Player>,
     css: &gtk::CssProvider,
     current: Option<(String, String)>,
-    playback: bool,
 ) {
     if std::env::var_os("PROJEKTOR_TITLE_TEST").is_some() {
         present_scope(
@@ -405,10 +469,9 @@ pub fn present(
             css,
             Some(("/prueba/pelicula.mkv".into(), "Película de prueba".into())),
             true,
-            playback,
         );
     } else {
-        present_scope(window, saved, player, css, current, false, playback);
+        present_scope(window, saved, player, css, current, false);
     }
 }
 fn present_scope(
@@ -418,7 +481,6 @@ fn present_scope(
     css: &gtk::CssProvider,
     current: Option<(String, String)>,
     local: bool,
-    playback: bool,
 ) {
     let value = if local {
         saved.borrow().for_title(&current.as_ref().unwrap().0)
@@ -430,9 +492,6 @@ fn present_scope(
         .content_width(1040)
         .content_height(900)
         .build();
-    if playback {
-        dialog.add_css_class("playback-settings");
-    }
     let general = adw::PreferencesPage::builder()
         .title(crate::i18n::text("General"))
         .icon_name("preferences-system-symbolic")
@@ -502,15 +561,7 @@ fn present_scope(
             current,
             move |_| {
                 dialog.close();
-                present_scope(
-                    &window,
-                    &saved,
-                    &player,
-                    &css,
-                    current.clone(),
-                    !local,
-                    playback,
-                );
+                present_scope(&window, &saved, &player, &css, current.clone(), !local);
             }
         ));
     }
@@ -549,15 +600,7 @@ fn present_scope(
                             .apply(&player, &css);
                         *saved.borrow_mut() = next;
                         dialog.close();
-                        present_scope(
-                            &window,
-                            &saved,
-                            &player,
-                            &css,
-                            current.clone(),
-                            true,
-                            playback,
-                        );
+                        present_scope(&window, &saved, &player, &css, current.clone(), true);
                     }
                     Err(e) => inherit_status.set_text(&crate::i18n::text(&format!(
                         "No se pudo quitar la excepción: {e}"
@@ -667,14 +710,14 @@ fn present_scope(
     stats_transparency.set_sensitive(!local);
     let settings_transparency = spin(
         &appearance,
-        "Transparencia de configuración sobre el video (%)",
+        "Transparencia de los diálogos sobre el video (%)",
         f64::from(value.settings_transparency),
         0.0,
         100.0,
         5.0,
     );
     settings_transparency.set_subtitle(&crate::i18n::text(
-        "Solo durante la reproducción. Vista previa inmediata; guardá para conservar el cambio. En la biblioteca permanece opaca.",
+        "Configuración, perfiles y otros diálogos del reproductor. Vista previa inmediata; guardá para conservar el cambio. En la biblioteca permanecen opacos.",
     ));
     settings_transparency.set_sensitive(!local);
     let preview_css = gtk::CssProvider::new();
@@ -696,9 +739,9 @@ fn present_scope(
         move || {
             let help_alpha = 1.0 - help_transparency.value() / 100.0;
             let stats_alpha = 1.0 - stats_transparency.value() / 100.0;
-            let settings_alpha = 1.0 - settings_transparency.value() / 100.0;
+            let dialog_style = playback_dialog_css(settings_transparency.value());
             preview_css.load_from_string(&format!(
-                ".player-help {{ background: rgba(14,16,20,{help_alpha}); }} .playback-statistics {{ background: rgba(20,22,26,{stats_alpha}); }} .playback-settings sheet {{ background: rgba(14,16,20,{settings_alpha}); color: #f5f5f5; }} .playback-settings headerbar, .playback-settings toolbarview > .top-bar, .playback-settings preferencespage {{ background: transparent; }} .playback-settings list.boxed-list {{ background: rgba(35,39,48,0.35); }} .playback-settings dimming {{ background: transparent; }} .transparency-demo {{ background: linear-gradient(120deg, #385b75, #a17858, #486d5b); border-radius: 10px; padding: 14px; }}"
+                "{dialog_style} .player-help {{ background: rgba(14,16,20,{help_alpha}); }} .playback-statistics {{ background: rgba(20,22,26,{stats_alpha}); }} .transparency-demo {{ background: linear-gradient(120deg, #385b75, #a17858, #486d5b); border-radius: 10px; padding: 14px; }}"
             ));
         }
     ));
@@ -1218,6 +1261,22 @@ fn present_scope(
                 settings_transparency: settings_transparency.value() as u32,
                 audio_delay: audio_delay.value(),
                 subtitle_delay: subtitle_delay.value(),
+                vintage_tv: if local {
+                    saved
+                        .borrow()
+                        .for_title(&current.as_ref().unwrap().0)
+                        .vintage_tv
+                } else {
+                    false
+                },
+                vintage_scanlines: if local {
+                    saved
+                        .borrow()
+                        .for_title(&current.as_ref().unwrap().0)
+                        .vintage_scanlines
+                } else {
+                    0
+                },
                 hardware: hardware.is_active(),
                 override_ass: override_ass.is_active(),
             };
@@ -1409,6 +1468,60 @@ fn present_scope(
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn vintage_series_survives_season_changes_without_affecting_other_titles() {
+        use crate::library::Item;
+        let first = Item {
+            kind: "Episode".into(),
+            path: "/show/s1e1.mkv".into(),
+            series_id: "show-a".into(),
+            parent_index_number: Some(1),
+            ..Item::default()
+        };
+        let second = Item {
+            path: "/other-folder/s2e1.mkv".into(),
+            parent_index_number: Some(2),
+            ..first.clone()
+        };
+        let other = Item {
+            series_id: "show-b".into(),
+            ..second.clone()
+        };
+        let mut settings = Settings::default();
+        settings.titles.insert(
+            first.vintage_scope(),
+            Box::new(Settings {
+                vintage_tv: true,
+                vintage_scanlines: 2,
+                ..Settings::default()
+            }),
+        );
+        let restored: Settings =
+            serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+        assert_eq!(restored.vintage_for(&first.path, Some(&first)), (true, 2));
+        assert_eq!(restored.vintage_for(&second.path, Some(&second)), (true, 2));
+        assert_eq!(restored.vintage_for(&other.path, Some(&other)), (false, 0));
+        assert_eq!(restored.vintage_for("/movie.mkv", None), (false, 0));
+        assert!(!restored.for_title(&second.path).vintage_tv);
+    }
+
+    #[test]
+    fn vintage_frame_defaults_off_and_remembers_title_override() {
+        let old: Settings = serde_json::from_str("{}").unwrap();
+        assert!(!old.vintage_tv);
+        let mut settings = old.clone();
+        let local = Settings {
+            vintage_tv: true,
+            ..old
+        };
+        settings.titles.insert("episode".into(), Box::new(local));
+        let restored: Settings =
+            serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+        assert!(restored.for_title("episode").vintage_tv);
+        assert!(!restored.for_title("another").vintage_tv);
+        assert!(restored.valid());
+    }
+
     #[test]
     fn settings_transparency_is_global_and_validated() {
         let old: super::Settings = serde_json::from_str("{}").unwrap();

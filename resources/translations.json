@@ -2767,12 +2767,60 @@
     "en": "Independent of help. Instant preview; save to keep the change.",
     "pt_BR": "Independente da ajuda. Prévia imediata; salve para manter a alteração."
   },
-  "Transparencia de configuración sobre el video (%)": {
-    "en": "Settings transparency over video (%)",
-    "pt_BR": "Transparência das configurações sobre o vídeo (%)"
+  "Transparencia de los diálogos sobre el video (%)": {
+    "en": "Dialog transparency over video (%)",
+    "pt_BR": "Transparência dos diálogos sobre o vídeo (%)"
   },
-  "Solo durante la reproducción. Vista previa inmediata; guardá para conservar el cambio. En la biblioteca permanece opaca.": {
-    "en": "Only during playback. Instant preview; save to keep the change. Settings stay opaque in the library.",
-    "pt_BR": "Só durante a reprodução. Prévia imediata; salve para manter a alteração. Na biblioteca permanece opaca."
+  "Configuración, perfiles y otros diálogos del reproductor. Vista previa inmediata; guardá para conservar el cambio. En la biblioteca permanecen opacos.": {
+    "en": "Settings, profiles and other player dialogs. Instant preview; save to keep the change. Dialogs stay opaque in the library.",
+    "pt_BR": "Configurações, perfis e outros diálogos do reprodutor. Prévia imediata; salve para manter a alteração. Na biblioteca permanecem opacos."
+  },
+  "Marco de TV vintage": {
+    "en": "Vintage TV frame",
+    "pt_BR": "Moldura de TV vintage"
+  },
+  "Televisor de madera de los 70, solo en pantalla completa en esta PC. Conserva la proporción del video.": {
+    "en": "1970s wooden TV, only in fullscreen on this PC. Preserves the video aspect ratio.",
+    "pt_BR": "TV de madeira dos anos 70, apenas em tela cheia neste PC. Preserva a proporção do vídeo."
+  },
+  "Marco de TV": {
+    "en": "TV frame",
+    "pt_BR": "Moldura de TV"
+  },
+  "Sin marco": {
+    "en": "No frame",
+    "pt_BR": "Sem moldura"
+  },
+  "TV vintage · Años 70": {
+    "en": "Vintage TV · 1970s",
+    "pt_BR": "TV vintage · Anos 70"
+  },
+  "Líneas de TV": {
+    "en": "TV scanlines",
+    "pt_BR": "Linhas de TV"
+  },
+  "Suaves": {
+    "en": "Subtle",
+    "pt_BR": "Suaves"
+  },
+  "Marcadas": {
+    "en": "Strong",
+    "pt_BR": "Intensas"
+  },
+  "Rueda: cambiar título · Clic izquierdo/derecho: anterior/siguiente": {
+    "en": "Wheel: change title · Click left/right half: previous/next",
+    "pt_BR": "Roda: mudar título · Clique na metade esquerda/direita: anterior/próximo"
+  },
+  "Rueda: volumen · Clic: silenciar": {
+    "en": "Wheel: volume · Click: mute",
+    "pt_BR": "Roda: volume · Clique: silenciar"
+  },
+  "Clic izquierdo: anterior · Clic derecho: siguiente": {
+    "en": "Left click: previous · Right click: next",
+    "pt_BR": "Clique esquerdo: anterior · Clique direito: próximo"
+  },
+  "Clic izquierdo: bajar · Clic derecho: subir · M: silenciar": {
+    "en": "Left click: lower · Right click: raise · M: mute",
+    "pt_BR": "Clique esquerdo: diminuir · Clique direito: aumentar · M: silenciar"
   }
 }
